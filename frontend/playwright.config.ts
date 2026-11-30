@@ -60,6 +60,7 @@ export default defineConfig({
             E2E_LLM_DELAY: "0.15",
             E2E_API_PORT: String(API_PORT),
             PYTHONPATH: REPO_ROOT,
+            TABLERO: "on",
             // Spec-740 C6: `E2E_LLM_PROFILE_MEDIO=off` corre el arnés con el largo deshabilitado.
             LLM_PROFILE_MEDIO: process.env.E2E_LLM_PROFILE_MEDIO ?? "",
           },
@@ -73,6 +74,7 @@ export default defineConfig({
             CORE_API_URL: `http://127.0.0.1:${API_PORT}`,
             PORT: String(UI_PORT),
             ENV: process.env.E2E_ENV ?? "",
+            TABLERO: "on", // el tablero solo vive en dev; los E2E corren como prod
           },
         },
       ]

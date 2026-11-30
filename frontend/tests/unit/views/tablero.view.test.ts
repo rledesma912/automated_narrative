@@ -89,3 +89,14 @@ describe("tablero: una entrega", () => {
     expect(await render("")).not.toContain("data-que-mirar");
   });
 });
+
+describe("tablero: el menú", () => {
+  const sidebar = path.join(process.cwd(), "src/views/partials/sidebar.ejs");
+  const menu = (tablero?: boolean) => ejs.renderFile(sidebar, { activePage: "home", tablero });
+
+  it("muestra el Tablero solo si está habilitado (dev)", async () => {
+    expect(await menu(true)).toContain('href="/tablero"');
+    expect(await menu(false)).not.toContain('href="/tablero"');
+    expect(await menu()).not.toContain('href="/tablero"');
+  });
+});

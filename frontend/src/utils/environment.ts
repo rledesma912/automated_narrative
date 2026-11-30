@@ -53,3 +53,14 @@ export function getEnvironment(
   if (env !== "dev") return { env: "prod", isDev: false, branch: null, commit: null };
   return { env: "dev", isDev: true, ...readGitVersion(gitDir) };
 }
+
+/**
+ * El tablero (Spec-795) es para prototipos y pruebas: vive solo en dev.
+ * `TABLERO=on` lo prende en otro ambiente (los E2E, que corren como prod).
+ */
+export function tableroHabilitado(
+  env: string | undefined = process.env.ENV,
+  flag: string | undefined = process.env.TABLERO,
+): boolean {
+  return env === "dev" || flag === "on";
+}

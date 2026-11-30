@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import router from "./routes";
 import { createApiProxy } from "./middleware/api_proxy";
-import { getEnvironment } from "./utils/environment";
+import { getEnvironment, tableroHabilitado } from "./utils/environment";
 import { rutas } from "./utils/rutas";
 import { assetVersion } from "./utils/assets";
 
@@ -34,6 +34,7 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 // request para que la marca muestre siempre el último commit.
 app.use((_req, res, next) => {
   res.locals.environment = getEnvironment();
+  res.locals.tablero = tableroHabilitado();
   res.locals.assetVersion = assetVersion();
   next();
 });
