@@ -229,13 +229,13 @@ Templates Markdown en `config/prompts_generation/`, cargados por `TemplateLoader
 
 ## Tablero (Spec-795)
 
-«Tablero» en el menú → `/tablero`: la bitácora visual del proyecto (pruebas, bocetos, comparaciones, diagramas) para el usuario, Yael y Lucas. **Vive en prod.** Cada entrega es una carpeta `data/<env>/tablero/AAAA-MM-DD-slug/` con `entrega.yaml` (`titulo`, `proyecto`, `que_mirar` con párrafos, `- ` y `**negrita**`, `filas` para comparar lado a lado, `imagenes` sueltas) y sus archivos (PNG, JPG, WebP, SVG, GIF, MP4, MP3, WAV; tope en `config/tablero.yaml`). Solo se sirve lo que lista el `entrega.yaml`; una carpeta inválida se saltea (`GET /tablero/invalidas`). Opiniones anónimas por archivo («Me gusta», «No va», notas; cualquiera las saca), en `tablero_opinion`.
+«Tablero» en el menú → `/tablero`: la bitácora visual del proyecto (pruebas, bocetos, comparaciones, diagramas) para el usuario, Yael y Lucas. **Vive solo en dev** (`storymaker.test`, desde 2026-11-30: es para prototipos y pruebas): en prod no está en el menú, la UI da 404 y la API no monta el router (`ENV=dev` o `TABLERO=on`, como en los E2E). Cada entrega es una carpeta `data/<env>/tablero/AAAA-MM-DD-slug/` con `entrega.yaml` (`titulo`, `proyecto`, `que_mirar` con párrafos, `- ` y `**negrita**`, `filas` para comparar lado a lado, `imagenes` sueltas) y sus archivos (PNG, JPG, WebP, SVG, GIF, MP4, MP3, WAV; tope en `config/tablero.yaml`). Solo se sirve lo que lista el `entrega.yaml`; una carpeta inválida se saltea (`GET /tablero/invalidas`). Opiniones anónimas por archivo («Me gusta», «No va», notas; cualquiera las saca), en `tablero_opinion`.
 ```bash
-uv run python -m src tablero publicar <carpeta> [--env prod] [--reemplazar]  # por defecto dev
-uv run python -m src tablero opiniones [--env prod] [--entrega <id>] [--desde AAAA-MM-DD]
-uv run python -m src tablero lista [--env prod]
+uv run python -m src tablero publicar <carpeta> [--reemplazar]  # dev (prod ya no lo muestra)
+uv run python -m src tablero opiniones [--entrega <id>] [--desde AAAA-MM-DD]
+uv run python -m src tablero lista
 ```
-Publicar no es desplegar: copia la carpeta a `data/prod/tablero/` (montado en el contenedor) y aparece al instante. **Al retomar un checkpoint, leer `tablero opiniones --env prod`.** Nunca publicar muestras crudas de la voz de Lucas.
+Publicar no es desplegar: copia la carpeta a `data/dev/tablero/` (montado en el contenedor de dev) y aparece al instante. **Al retomar un checkpoint, leer `tablero opiniones`.** Nunca publicar muestras crudas de la voz de Lucas.
 
 ## Environment Variables
 

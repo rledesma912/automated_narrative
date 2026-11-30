@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { RequestHandler, Router } from "express";
 import { homePage } from "../controllers/home.controller";
 import { galleryPage } from "../controllers/gallery.controller";
 import { debugPage } from "../controllers/debug.controller";
@@ -10,6 +10,7 @@ import { nuevoPage, asistentePage, fragmentoAsistente } from "../controllers/asi
 import { editarHref } from "../utils/rutas";
 import { miniaturasPage, miniaturaPage } from "../controllers/miniaturas.controller";
 import { tableroPage, entregaPage } from "../controllers/tablero.controller";
+import { tableroHabilitado } from "../utils/environment";
 
 const router = Router();
 
@@ -60,7 +61,10 @@ router.get("/miniaturas", miniaturasPage);
 router.get("/miniaturas/:storyId", loadEstimates, miniaturaPage);
 
 // Spec-795: el tablero, la bitácora visual del proyecto.
-router.get("/tablero", tableroPage);
-router.get("/tablero/:id", entregaPage);
+// Solo en dev (prototipos y pruebas): en prod, 404.
+const soloConTablero: RequestHandler = (_req, res, next) =>
+  tableroHabilitado() ? next() : void res.status(404).send("No encontramos esa página.");
+router.get("/tablero", soloConTablero, tableroPage);
+router.get("/tablero/:id", soloConTablero, entregaPage);
 
 export default router;

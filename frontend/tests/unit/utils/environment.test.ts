@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getEnvironment, readGitVersion } from "../../../src/utils/environment";
+import { getEnvironment, readGitVersion, tableroHabilitado } from "../../../src/utils/environment";
 
 /** Spec-540 T1.1: ambiente de la UI y versión de git para la marca de dev. */
 const SHA = "4bdebc3f0a1b2c3d4e5f60718293a4b5c6d7e8f9";
@@ -60,5 +60,14 @@ describe("getEnvironment", () => {
     write("HEAD", "ref: refs/heads/main\n");
     write("refs/heads/main", SHA);
     expect(getEnvironment("dev", gitDir)).toEqual({ env: "dev", isDev: true, branch: "main", commit: "4bdebc3" });
+  });
+});
+
+describe("tableroHabilitado", () => {
+  it("vive solo en dev; TABLERO=on lo prende en otro ambiente", () => {
+    expect(tableroHabilitado("dev", undefined)).toBe(true);
+    expect(tableroHabilitado("prod", undefined)).toBe(false);
+    expect(tableroHabilitado(undefined, undefined)).toBe(false);
+    expect(tableroHabilitado("prod", "on")).toBe(true);
   });
 });

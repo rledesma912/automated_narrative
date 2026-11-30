@@ -1,11 +1,13 @@
 """FastAPI application entrypoint."""
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.config import settings
 from src.infrastructure.database.connection import init_db
 from src.infrastructure.database.repositories.job_repository import SQLJobRepository
 from src.infrastructure.database.repositories.story_repository import SQLStoryRepository
@@ -64,7 +66,9 @@ app.include_router(catalog_router, prefix="/api/v1")
 app.include_router(authoring_router, prefix="/api/v1")
 app.include_router(video_router, prefix="/api/v1")
 app.include_router(thumbnail_router, prefix="/api/v1")
-app.include_router(tablero_router, prefix="/api/v1")
+# Spec-795: el tablero es para prototipos y pruebas; vive solo en dev (`TABLERO=on` lo prende igual).
+if settings.env == "dev" or os.getenv("TABLERO") == "on":
+    app.include_router(tablero_router, prefix="/api/v1")
 
 
 @app.get("/")
