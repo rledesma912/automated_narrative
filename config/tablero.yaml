@@ -1,6 +1,6 @@
 # Spec-795: el tablero, la bitácora visual del proyecto.
-# Las entregas son carpetas en data/<env>/tablero/ (las publica Claude con
-# `uv run python -m src tablero publicar <carpeta> --env prod`); acá solo va lo común.
+# Vive solo en dev (prototipos y pruebas). Las entregas son carpetas en data/dev/tablero/
+# (las publica Claude con `uv run python -m src tablero publicar <carpeta>`); acá solo va lo común.
 
 # slug → nombre visible. Un proyecto que no está acá se muestra con su slug.
 proyectos:
