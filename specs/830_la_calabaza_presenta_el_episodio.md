@@ -1,0 +1,228 @@
+# SPEC-830: La Calabaza presenta el episodio (el video del intro y el outro)
+
+**Fecha:** 2026-11-30
+**Tipo:** SDD: arnés de video (audiogen + ComfyUI + Python) dentro del sitio, spikes primero
+**Estado:** PLAN (SPECIFY aprobada por el usuario el 2026-11-30; el PLAN espera OK)
+**Rama:** `feat/spec-830-calabaza-presenta` (desde `development`)
+**Usa:** Spec-610 (el paquete: el texto del intro y el outro, **sin cambios**), Spec-810 (lo aprendido de LTX-2.3), Spec-800 (el cuerpo de la Calabaza), Spec-790 (`ComfyClient`, la espera de GPU, D15), Spec-795 (el tablero), Spec-460 (jobs), `audiogen` (la voz `calabaza`, SDD 170).
+**Aparte:** los reels de los relatos (otro apartado, seguramente sin la Calabaza).
+
+---
+
+## ASSUMPTIONS
+
+1. Lo pidió el usuario el 2026-11-30: **lo único que se genera solo, por ahora, es la Calabaza de la Cripta en el intro y el outro** de cada relato. La lectura la graban los chicos con su voz (decisión de la familia); el guion (Spec-610) queda como está.
+2. Pidió también **desafiar lo construido** y pensarlo sin el sesgo de la 810. Y que este flujo sea **el modelo** para lo que viene: el proyecto de DaVinci Resolve, las imágenes con ComfyUI, etc. Por eso importa tanto el **patrón del arnés** como el video.
+3. El texto ya existe y se edita en «Para el video» → «La calabaza» (`calabaza.intro`, 50–80 palabras; `calabaza.outro`, 100–140, termina en «Buenas noches»). `presentador.yaml` ya tiene un `cierre_fijo` (vacío).
+4. La voz es la de `audiogen` (`[voice=calabaza]`): grave, susurrada, lenta. La semilla de cada segmento sale del **hash de su texto** (SDD 170, P1): una oración que no cambió da el mismo audio.
+5. **El diseño de la Calabaza está definido** (usuario, 2026-11-30): la figura grande de `scripts/research/790/insumos/calabaza/diseno_definido_2026-11-30.jpg` (camisa violeta, chaleco negro con cadena, capa negra con forro y vivos violetas y cuello alto, pantalón, botas, guantes, auriculares y micrófono). La biblioteca y las poses salen de ahí.
+6. Todo local, en la RTX 3060 de 12 GB que comparten las miniaturas de Yael y `audiogen`.
+7. **Respuestas del usuario (2026-11-30):**
+   - **Nada de frases fijas:** cada relato puede cerrar distinto, así que no hay «Buenas noches» grabado una vez; se sintetiza todo el texto.
+   - **Música no:** los videos se arman con la voz, efectos (FX) y sonidos.
+   - **El estilo de Lucas:** usa DaVinci **gratis**, transiciones tipo **glitch** y textos animados tipo **máquina de escribir** (el usuario sugiere Blender).
+   - **Pocos recursos y los eligen ellos:** el escenario, FX, la imagen de la Calabaza y las fuentes. Los comparten; no se generan sonidos con IA: **un banco, y ellos eligen qué va**.
+
+## 1. Qué tenía de malo el flujo de la 810 (el desafío)
+
+La 810 respondía «¿puede hablar?», no «¿cómo se produce un programa todas las semanas?». Hecho por episodio, ese flujo:
+- **Tira los dados en cada toma:** las poses, el cuerpo y la cripta se regeneran en cada episodio; la Calabaza puede salir un poco distinta cada vez, y lo bueno de un episodio no queda para el siguiente.
+- **Es caro:** ~0,85 min de GPU por segundo (dos tomas siempre) → **más de una hora por episodio**, la mayor parte en planos donde la boca casi no se ve.
+- **Corregir una frase es rehacer todo.**
+- **No se ve nada hasta el final:** una hora de GPU para saber si el corte quedó bien.
+- **Termina en un MP4**, que DaVinci no puede reabrir como proyecto.
+
+Un programa de TV con presentador no se hace así: tiene **cortinas fijas**, un **set y planos fijos**, y lo único que cambia cada semana es **lo que dice**. Se planifica (guion técnico) antes de grabar, se ve un borrador, se graba solo lo nuevo y se monta.
+
+## 2. Los principios del arnés (los que se replican después)
+
+1. **Lo fijo se hace una vez; por episodio solo lo que cambia.** El set (la cripta), las poses, los planos de escucha y los detalles son una **biblioteca** aprobada en el tablero; los FX y las fuentes salen del **banco**, elegidos por los chicos. Por episodio se genera solo lo que la Calabaza dice mirando a cámara. Frases fijas, ninguna: lo que dice cambia en cada relato.
+2. **Primero el plan, después la GPU.** Python arma un **plan de tomas** (qué plano cubre cada frase) en segundos y un **borrador** (las fotos de cada toma con la voz real) para verlo antes de gastar GPU. Es la máxima del sitio: lo conceptual se resuelve antes; lo caro, después.
+3. **El plan es una línea de tiempo.** Se guarda en un formato de montaje (OpenTimelineIO, que exporta FCPXML para DaVinci). El MP4 sale de esa línea de tiempo; DaVinci la puede abrir. Es el puente a la producción del episodio entero.
+4. **Unidades chicas con su huella.** Cada toma se identifica por el hash de lo que la produjo (audio, pose, prompt, semilla). Cambiar una frase rehace **solo** las tomas de esa frase: la voz de las otras sale igual (semilla por texto) y sus tomas se reusan.
+5. **Se chequea sin IA y nada se corrige solo.** Cada toma pasa chequeos (duración, cuadros negros, la cabeza igual a la de referencia, el violeta de los ojos); si falla, otra semilla, y si no, queda marcada para que una persona decida.
+6. **Se elige donde la IA varía.** Para cada toma generada se puede pedir «otra toma»; nunca se reemplaza sola una que ya se aprobó.
+
+## 3. El flujo
+
+```
+UNA VEZ (con el cuerpo de la 800, aprobado en el tablero)
+  biblioteca (Claude, aprobada en el tablero): la cripta · las poses · planos de escucha · detalles
+  banco (los chicos): FX · el escenario · fuentes · la imagen de la Calabaza
+
+POR EPISODIO (intro y outro, por separado)
+  texto ─► [1] voz: audiogen, una oración por segmento ─► WAV + tiempos de cada oración
+         ─► [2] plan: Python reparte las oraciones en tomas ─► línea de tiempo (OTIO)
+         ─► [3] borrador: las fotos de cada toma + la voz (ffmpeg, segundos) ─► se mira en la web
+         ─► [4] tomas nuevas: LTX solo en los huecos «habla a cámara» (con hash; se reusan)
+         ─► [5] montaje: Python arma el MP4 desde la línea de tiempo (cortes, cámara, color, ojos,
+                FX elegidos, títulos tipo máquina de escribir, transiciones glitch)
+         ─► MP4 + la línea de tiempo para DaVinci (FCPXML + los archivos)
+```
+
+### 3.1 Los pasos
+- **[1] Voz.** Una oración por segmento en el DSL de `audiogen` (`[voice=calabaza]`). Vuelve el WAV y, como cada segmento es una oración, sus tiempos exactos (sin modelo de alineado). Se sintetiza **todo** el texto, el cierre también (cada relato puede cerrar distinto).
+- **[2] Plan** (Python, determinístico, semilla por episodio). Reglas en `config/calabaza/plan.yaml`:
+  - intro: la **cortina de entrada** (el título del relato tipo máquina de escribir sobre la cripta, con el FX elegido; sin GPU) → la primera oración en **plano medio hablando** (el que les gustó) → el resto en **primer plano hablando**, con detalles de la cripta o planos de escucha en los silencios largos;
+  - outro: lo mismo y, al final, la **cortina de salida** (los ojos que se apagan y el texto que elijan);
+  - entre bloques, la transición elegida (glitch o corte);
+  - cortes cada 1,5–2,5 s en los silencios (lo de la 810), sin repetir la misma pose dos tomas seguidas, golpes de zoom en las palabras fuertes.
+  - Cuántas tomas habladas en plano medio (las más caras y las que más se alejan) es un tope de la config.
+- **[3] Borrador.** Cada hueco a generar se muestra con la foto de su pose; los de la biblioteca, con su clip. Se ve en la pestaña en segundos, con la voz real: si el ritmo o el reparto no van, se cambia el plan (otra semilla, o mover una toma) **antes** de gastar GPU.
+- **[4] Tomas nuevas.** LTX-2.3 con el audio de ese tramo y la pose de la biblioteca, una toma por llamada (D15). Primer plano a 512², plano medio a 832 × 448. Chequeos del principio 5; si no pasa, otra semilla (hasta 2).
+- **[5] Montaje.** Python resuelve la línea de tiempo: corta, aplica la cámara (mano, acercamientos), corrige el color de la cripta, devuelve el violeta de los ojos (siguiendo la cara cuadro a cuadro) y pone **siempre el audio de [1]**. Suma los FX elegidos en su lugar, los títulos y las transiciones. Exporta el MP4 (1280 × 720, H.264 + AAC) y el FCPXML con los archivos de cada toma.
+- **Títulos y glitch como clips, no como efectos:** el FCPXML no lleva los efectos de Fusion de DaVinci, así que la máquina de escribir y el glitch se **renderizan como clips** (Python + ffmpeg: letra por letra con la fuente del banco; el glitch con cortes de color y desplazamientos de franjas) y van en su pista. Así salen iguales en el MP4 y en DaVinci, y Lucas los puede mover o cambiar. Blender queda para títulos en 3D si hacen falta (el MCP de Blender está disponible; se decide en S2 si Python alcanza).
+
+### 3.2 Cuánto cuesta (a medir en S3)
+Con la biblioteca, por episodio solo se generan los tramos en que habla a cámara. Estimado: el intro (~40 s con la voz lenta) ~10 min, el outro (~70 s) ~15 min: **~25 min por episodio contra ~75**. Una corrección de una oración: unos minutos.
+
+## 4. El banco del canal (una vez, y para todos los flujos)
+El canal no tiene recursos propios todavía y los videos **no llevan música**: se arman con la voz, FX y sonidos. Para el intro y el outro hacen falta pocos: **el escenario, FX, la imagen de la Calabaza y las fuentes** (usuario, 2026-11-30). El banco es de todo el canal: después lo usan el episodio en DaVinci y los reels.
+
+- **Dónde:** `data/banco/` (fuera de git: pesa y es material de los chicos), **uno solo para dev y prod** (montado de solo lectura en los contenedores), con `escenario/`, `fx/`, `calabaza/` (la biblioteca de §4.1), `fuentes/` y `entrada/` (lo que llega sin registrar).
+- **Cómo entra:** Lucas y Yael lo comparten, el usuario lo deja en `entrada/` y `uv run python -m src banco registrar` lo pasa a su carpeta con su ficha (pregunta lo que falta, no adivina). Lo que genera Claude pasa por el tablero y entra al aprobarse. **No se generan sonidos con IA.**
+- **Ficha por pieza** (`data/banco/banco.yaml`): nombre, tipo, una etiqueta corta («puerta», «golpe», «viento»), de dónde salió (grabado · descargado · generado), link y autor, **licencia** (sirven CC0, la de Pixabay, la de la biblioteca de audio de YouTube y CC-BY con el crédito; **no** sirven NC, «sacado de otro video» ni sin licencia), crédito si hace falta, hash y si está aprobada.
+- **Lo eligen ellos:** en «La calabaza» (§5) eligen del banco qué FX va en cada momento, la fuente y la transición; nada se elige solo. Lo último que eligieron queda como propuesta para el próximo episodio. Una pieza sin licencia que sirva o sin aprobar no aparece para elegir.
+- **La lista de lo que hay que conseguir:** `specs/830_anexo_recursos_a_conseguir.md` y el doc «Recursos a conseguir para el canal».
+
+### 4.1 La biblioteca de la Calabaza (la genera Claude)
+- Se arma desde el diseño definido (la figura grande de la lámina) y se aprueba en el tablero de dev: **la cripta** (el set, sin la Calabaza, para las cortinas y los títulos; si los chicos traen su escenario, manda el de ellos), **los ojos que se encienden y se apagan** (2 clips cortos sin voz, para las cortinas), **planos de escucha** (2–3 loops de 4 s en medio y lateral, respirando, mirando), **detalles de la cripta** (velas, el micrófono, la mano con el guante, los auriculares), y las **poses** de inicio de las tomas habladas (6–8).
+- Vive en `data/banco/calabaza/`; su ficha suma semilla, prompt y de qué se hizo. El sonido de las cortinas sale de los FX que eligen.
+- Comando de Claude: `uv run python -m src calabaza biblioteca <pieza>` (genera candidatas y publica en el tablero) y `… elegir <pieza> <n>`.
+
+## 5. En el sitio
+- **«Para el video» → «La calabaza»**, que ya existe. Debajo de cada texto (intro y outro), en orden y con su estado:
+  0. **«Lo que lleva»** (sin IA): del banco, qué FX va en la entrada, en la salida y en cada momento marcado del borrador; la fuente de los títulos; la transición (glitch o corte). Viene propuesto con lo del episodio anterior.
+  1. **«Escuchar la voz»** (job corto, ~1 min) → el audio, y cuánto dura de verdad.
+  2. **«Ver el borrador»** (sin GPU) → el borrador con la voz, los FX, los títulos y las transiciones ya puestos; «Otro reparto» si no va.
+  3. **«Armar el video»** (job, con el tiempo estimado y la cola de GPU) → el video; en cada toma generada, «Otra toma».
+  4. **«Descargar .mp4»** y **«Descargar para DaVinci»** (zip con el FCPXML y las tomas).
+- Si el texto cambia, cada paso dice qué quedó desactualizado y qué se reusa («cambiaron 2 oraciones: se rearman 3 tomas»).
+- El resumen de arriba («Episodio ≈ 7 min 44 s, con la calabaza») usa la duración real de la voz cuando la hay.
+- Sin pasos ni pantallas nuevas (todo dentro de la pestaña).
+
+### 5.1 Lo que recibe Lucas para DaVinci («Descargar para DaVinci»)
+Un zip con la línea de tiempo (FCPXML) y una carpeta con los archivos; en DaVinci gratis: Archivo → Importar → Línea de tiempo, y «Volver a vincular» la carpeta si pide.
+- **Editable:** cada toma como clip suelto en su pista (Calabaza, cortinas, detalles), los cortes, la voz, cada FX en su pista, los títulos y el glitch como clips. Puede mover, recortar, borrar, cambiar un FX o un título, y sumar los suyos.
+- **Ya horneado en cada toma:** el violeta de los ojos y el color de la cripta (el arreglo técnico, para que la toma se vea bien suelta). Los movimientos de cámara (zoom, mano): en S2 se ve si llegan como movimiento editable de DaVinci; si no, van horneados.
+- **No es un `.drp`** (el proyecto propio de DaVinci, cerrado): es una línea de tiempo que DaVinci importa. Y es de ida: lo que Lucas cambia en DaVinci no vuelve al sitio.
+- **Se arma con su configuración** (resolución y cuadros por segundo de sus proyectos), para que pegue en su línea de tiempo sin reescalar.
+
+## 6. Dónde vive
+```
+config/calabaza/{calabaza,plan}.yaml, prompts/{plano_medio,primer_plano,biblioteca_*}.md, workflows/ltx/
+data/banco/ + banco.yaml          → el banco del canal (§4), uno para dev y prod
+src/application/services/banco.py → leer el banco por rol, registrar, chequear licencia y hash
+src/application/services/calabaza/
+  voz.py (audiogen) · plan.py (el plan y la línea de tiempo, Python puro) · borrador.py
+  tomas.py (LTX, hash, chequeos) · montaje.py (cortes, cámara, color, ojos, MP4, FCPXML)
+src/infrastructure/adapters/audiogen/client.py
+data/<env>/calabaza/<narrative_id>/{intro,outro}/   → voz, plan (.otio), tomas (por hash), MP4
+```
+- Job `calabaza_video` {narrative_id, cual: intro | outro, paso: voz | tomas} con la espera de GPU de las miniaturas.
+- `video_script.data.calabaza.{intro,outro}`: lo que se guarda para saber si está al día (hash del texto, del plan y de cada toma). Sin tablas nuevas.
+- OpenTimelineIO (Apache 2.0) como dependencia nueva, con su adaptador de FCPXML (se pregunta antes).
+
+## 7. Spikes (antes de construir)
+Scripts en `scripts/research/830/`, todo al tablero de dev.
+
+| Spike | Pregunta | Pasa si |
+|---|---|---|
+| **S1 la voz** | ¿Una oración por segmento da tiempos exactos y la misma oración da el mismo audio (para reusar tomas)? Con el susurro, ¿LTX mueve la boca en primer plano? | Audio idéntico por oración; la Calabaza «habla» en el tablero |
+| **S2 plan y borrador** | Con un intro y un outro reales: el plan, el borrador y el MP4 armado solo con fotos y la voz. ¿Python hace bien la máquina de escribir y el glitch (o hace falta Blender)? ¿DaVinci gratis abre el FCPXML con las tomas, los títulos y los FX en su lugar, y llegan los zooms como movimiento editable? | El borrador sirve para decidir; Lucas lo abre en su DaVinci y lo puede editar |
+| **S3 punta a punta** | Una biblioteca mínima (con el busto de la 810) + las tomas nuevas + el montaje con ojos y color: tiempo real y si se ve de una pieza | «Esto va al canal»; tiempos para `estimated_seconds` |
+| **S4 la biblioteca** | Con el diseño definido: la cripta, los ojos que se encienden y se apagan, escucha, detalles, poses | Aprobada en el tablero |
+
+S1 y S2 no necesitan el cuerpo; S3 y S4 usan el diseño definido.
+
+## 8. Testing (al construir)
+- Unit: el plan (cortinas en su lugar, topes, sin repetir poses, cortes en silencios), la línea de tiempo (las duraciones suman la del audio), los hash (cambiar una oración invalida solo sus tomas), chequeos de toma, cliente de audiogen con un falso.
+- Integración: el job punta a punta con `FakeComfy` y un audiogen falso; el MP4 dura lo que el audio y el FCPXML referencia todas las tomas.
+- Vitest/E2E: la pestaña con sus tres pasos y los estados («desactualizado», «se reusan N tomas»).
+
+## 9. Boundaries
+- **Siempre:** una tarea por llamada a ComfyUI; prompts en positivo; el audio del MP4 es el de audiogen; la IA solo con un botón; textos y prompts en `config/` (Spec-620); liberar la VRAM.
+- **Preguntar antes:** bajar un modelo o sumar una dependencia; publicar fuera del tablero de dev; desplegar.
+- **Nunca:** la nube; subir la Calabaza o su voz a un servicio externo; correr mientras hay una miniatura en curso.
+
+## 10. Decisiones (usuario, 2026-11-30)
+1. **Sin frases fijas** («Buenas noches» y el resto se sintetizan en cada relato). Las cortinas quedan, pero sin voz: título y ojos, con el FX que elijan.
+2. **DaVinci gratis.** FCPXML (anda en la gratis); glitch y máquina de escribir como clips renderizados.
+3. **Dónde se arma:** primero en dev (`storymaker.test`); pasa al sitio de los chicos (prod) con `make deploy` cuando lo aprueben.
+4. **Los recursos los comparten los chicos**; son pocos (escenario, FX, la imagen de la Calabaza, fuentes).
+5. **No se generan sonidos con IA:** un banco y ellos eligen.
+6. **El guion ya no exige «Buenas noches»** (usuario, 2026-11-30): `presentador.yaml` → `outro.cierre` es una guía para la IA («la de siempre, pero puede ser otra») y `VideoScriptBuilder` ya no lo chequea. Hecho en esta rama.
+
+## 11. Preguntas abiertas
+1. ¿Con qué resolución y cuadros por segundo arma Lucas sus proyectos (p. ej. 1920 × 1080 a 30)? ¿Qué versión de DaVinci (19, 20…)?
+
+---
+
+## PLAN
+
+Dos fases. **A: los spikes** (scripts en `scripts/research/830/`, sin tocar el sitio, cada uno al tablero con su checkpoint). **B: construir**, en cortes que se pueden ver uno por uno en «La calabaza». B arranca solo con S1 y S2 aprobados; S3 y S4 pueden ir en paralelo a B1–B3.
+
+### A. Spikes
+
+```
+S1 la voz ──► S2 plan, borrador y DaVinci ──► S3 punta a punta
+                                     S4 la biblioteca ──┘   (S4 necesita el escenario de los chicos o el que se genere)
+```
+
+| Spike | Qué se hace | Se apoya en | Checkpoint |
+|---|---|---|---|
+| **S1** | Un intro y un outro reales (de un relato de dev) → `audiogen`, una oración por segmento. Se mide: ¿la misma oración da el mismo audio (bit a bit, o casi)?, ¿suena de corrido o cortado entre oraciones?, los tiempos de cada oración. Después, 2 tomas de LTX en primer plano con ese audio: ¿la boca se mueve con el susurro? | `audiogen` (:8050), `arnes.py` de la 810 (`tramos`, `ClienteVideo`, `chequear`) | Tablero: el audio y las 2 tomas; «la voz sale igual» medido |
+| **S2** | El plan (Python) con las reglas de §3.1, el borrador (fotos + voz + FX de prueba + títulos y glitch hechos con Python), el MP4 y el **FCPXML**. Se prueban dos escritores de FCPXML: OpenTimelineIO con su adaptador y uno propio chico (FCPXML 1.10, solo lo que usamos). **Lucas lo abre en su DaVinci.** | S1, la imagen de la Calabaza, FX de prueba (CC0) | Tablero: el borrador; Lucas: «lo abro y lo puedo editar»; se elige el escritor |
+| **S4** | La biblioteca desde el diseño definido: la cripta (o el escenario de los chicos), los ojos que se encienden y se apagan, 2–3 planos de escucha, 4 detalles, 6–8 poses | Qwen-Edit, LTX (lo de la 800 y la 810) | Tablero: aprobada pieza por pieza |
+| **S3** | Punta a punta con lo de S2 y S4: las tomas habladas de verdad, el montaje (cortes, cámara, ojos, color, FX, títulos, glitch), MP4 y FCPXML. Se mide el tiempo de GPU | S2, S4 | Tablero: «esto va al canal»; los tiempos para `estimated_seconds` |
+
+### B. Construir (después de S1 y S2)
+
+| Corte | Qué | Se ve en dev |
+|---|---|---|
+| **B1 el banco** | `src/domain/banco.py` (pieza, ficha, licencias que sirven), `src/application/services/banco.py` (leer por tipo y etiqueta, hash, chequeo de licencia y aprobación), CLI `banco registrar | lista`, `data/banco/` montado de solo lectura en los dos compose, `GET /banco` | `make dev-rebuild`; `uv run python -m src banco lista` |
+| **B2 la voz** | `src/infrastructure/adapters/audiogen/client.py` (DSL, job, audio; falso para tests), `calabaza/voz.py`, job `calabaza_video {paso: voz}`, «Escuchar la voz» con la duración real | La pestaña «La calabaza» con el audio |
+| **B3 lo que lleva, el plan y el borrador** | `config/calabaza/plan.yaml`, `calabaza/plan.py` (Python puro), `calabaza/titulos.py` (máquina de escribir y glitch como clips), `calabaza/borrador.py`; «Lo que lleva» (FX, fuente, transición del banco) y «Ver el borrador» / «Otro reparto» | El borrador con la voz, los FX y los títulos |
+| **B4 las tomas** | `calabaza/tomas.py` (LTX una por llamada, hash, chequeos, hasta 2 semillas), `video_script.data.calabaza`, la espera de GPU de las miniaturas, «Armar el video» y «Otra toma» | Las tomas en la pestaña, «se reusan N tomas» |
+| **B5 el montaje y las descargas** | `calabaza/montaje.py` (cortes, cámara, ojos, color, FX, títulos), el escritor de FCPXML elegido en S2, «Descargar .mp4» y «Descargar para DaVinci» (zip) con la resolución y los cuadros de Lucas | El MP4 y el zip; Lucas lo abre |
+| **B6 cierre** | `estimated_seconds.calabaza_video` con lo medido, `CLAUDE.md`, `config/calabaza/README.md`, E2E de la pestaña | `make test`, `make lint`, `make dev-status` |
+
+Cada corte cierra con sus tests (los de §8), dev reflejándolo y la URL para mirar (Spec-540 §2.5).
+
+### Riesgos
+
+| Riesgo | Qué hacemos |
+|---|---|
+| **Una oración por segmento suena cortada** (pausas raras entre oraciones) | S1 lo escucha. Plan B: segmentos de 2–3 oraciones y los tiempos por oración con la energía del audio (`tramos` de la 810) |
+| **La misma oración no da el mismo audio** (la GPU no es del todo determinística) | Se compara por hash del texto y no del audio: si la oración no cambió, se reusa **el WAV guardado**, no se vuelve a pedir |
+| **LTX no mueve la boca con el susurro** | S1 lo prueba primero. Plan B: más volumen solo en la pista que recibe LTX (la del MP4 sigue siendo la original) |
+| **DaVinci gratis importa el FCPXML a medias** (zooms, pistas de audio, títulos) | S2 con Lucas, con su versión; lo que no llegue editable, va horneado en el clip |
+| **La GPU compartida** (miniaturas de Yael, `audiogen`) | La espera de GPU de la 790; la voz va antes y libera; LTX nunca corre con una miniatura en curso |
+| **`audiogen` en prod** (desde el contenedor, `host.docker.internal`) | B2 lo prueba en dev, que también corre en contenedor |
+| **El banco vacío** hasta que los chicos compartan | S2 y S3 con FX CC0 de prueba (anotados como tales, no van al banco) |
+
+### Necesito tu OK para
+
+1. **Este PLAN.**
+2. **Bajar `opentimelineio` y su adaptador de FCPXML solo para el spike S2** (con `uv run --with`, sin sumarlo al proyecto). La dependencia del proyecto se decide después de S2.
+3. **Bajar 3 o 4 FX de prueba CC0 de Freesound o Pixabay** para S2 y S3. No entran al banco.
+
+---
+
+## Resultados de los spikes
+
+### S1 la voz (2026-11-30) — PASA
+Con el intro y el outro de «El monte prohibido» (dev), `[voice=calabaza]` en `audiogen` dev (:8050). Script: `scripts/research/830/s1_voz.py`; informe en `salidas/s1/informe.json`.
+- **`audiogen` ya corta en oraciones** (pysbd, `TextSegmenter`) y deja un WAV por oración en `segments/`: mandar una oración por línea o todo el texto en un bloque da **los mismos segmentos y el mismo audio**. No hace falta preparar nada; «Les presento... El monte prohibido.» sale en dos segmentos (corta en el «...» seguido de mayúscula).
+- **Los tiempos de cada oración son exactos:** el master es la suma de los segmentos con **0,3 s** entre cada uno (`punctuation_pause_ms` de `qwen3_clon`). Intro: 5 segmentos, 25,76 s + 4 × 0,3 = **26,96 s**; outro: 8 segmentos, **48,82 s**. Más cortos que lo estimado (~40 y ~70 s).
+- **La misma oración da el mismo audio:** 7 de 13 segmentos idénticos bit a bit entre dos corridas; los otros 6 (los cortos) con el mismo largo, correlación 1,0 y una diferencia máxima de ~200/32 768 (−44 dB, inaudible: el redondeo de la GPU). Igual se reusa **el WAV guardado** por hash del texto (riesgo del PLAN).
+- **Tiempo:** ~40 s el intro y ~72 s el outro, con el modelo ya cargado (el primero, ~60 s, lo carga).
+- **Para B2:** el sitio no ve la carpeta de `audiogen` (otro proyecto, otro contenedor): `GET /jobs/{id}/audio` da solo el master. Opciones: pedir los tiempos por segmento a `audiogen` (un endpoint chico allá, en su SDD) o encontrar en el master los silencios de 0,3 s entre oraciones (sin depender de `audiogen`, pero frágil si una oración trae un silencio largo adentro). Se decide en TASKS; la primera es la sólida.
+
+### S1 la boca (2026-11-30) — A MEDIAS, esperando el ojo de los chicos
+Primer plano 512² con la receta `ltx` de la 810 (semilla 11, imagen de inicio `810/v3/salidas/cara_inicio_0.png`). Scripts: `s1_boca.py` y `s1_boca_fuerte.py`. Entrega: `/tablero/2026-11-30-calabaza-voz-y-boca`.
+- **Con el susurro la boca se mueve mucho menos** que en la toma de la 810 que les gustó (que tenía la voz «eric», más fuerte). Movimiento medio de la boca con voz: 810 = 0,081; S1 = 0,015 (7,4 s) y 0,008 (3,4 s). La cabeza se inclina; la boca casi no acompaña.
+- **Plan B, la voz comprimida y fuerte solo para LTX** (`acompressor` 8:1 + −12 LUFS; el MP4 conserva el audio original): 0,009 (semilla 11) y 0,021 (semilla 7). Mejora poco y depende de la semilla.
+- **El chequeo de la 810 no sirve para el primer plano:** mide zonas fijas de la pose de cuerpo; con la cabeza que se inclina da falsos «la cabeza cambia» y correlaciones negativas. Para B4 hace falta seguir la boca cuadro a cuadro (`seguir` de la 810) antes de medir.
+- **GPU:** 197 s para 7,4 s de audio y ~68 s para 3,4 s (~27 y ~20 s de GPU por segundo de toma, con el modelo cargado en la primera).
+- **Si los chicos no ven que habla, opciones (a decidir con ellos):** (1) el prompt pide más la boca y menos la cabeza; (2) más semillas y elegir con el chequeo de la boca; (3) para LTX, la oración dicha con una voz no susurrada de `audiogen` (misma duración no garantizada: descartada salvo que se estire); (4) aceptar menos boca y apoyarse en los cortes, los ojos y los planos de escucha.
