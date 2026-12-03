@@ -118,3 +118,5 @@ Unitarios con imágenes sintéticas (un fondo de noche sigue de noche; una foto 
 ## 12. Implementación (2026-12-03)
 
 Hecho el plan 1–6, con tests (1442 del Core, 527 de Vitest). La figura clara se detecta midiendo la pieza (percentil 75 ≥ 75), sin IA. Dónde entra la niebla: `interior` (lo dice la IA de los textos) y `ventana` (la caja más grande de `ubicar`). Tanda 2 de la conejita en dev, con las «Parecida». Falta: mirar las tandas del monte y de Peter, commit, PR y deploy.
+
+Tandas reales (2026-12-03): monte 3 y Peter 21, completas por el sitio y con título. Sin casas en Peter y sin criatura repetida en el monte. Queda visto y sin arreglar: ojos apagados en «otra pose» del monte; en «Manda el lugar» de Peter la figura parece una persona. Falta el OK del usuario para PR y deploy.
