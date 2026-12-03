@@ -115,7 +115,7 @@ def test_iluminar_el_fondo_aclara_lo_lejano_y_deja_oscuro_lo_cercano():
     fondo = Image.new("RGB", (a.lienzo.ancho, a.lienzo.alto), (20, 20, 20))
     fondo.paste((110, 110, 110), (0, 0, 640, 300))  # niebla tenue arriba a la izquierda
     out = im_.iluminar_fondo(fondo, a)
-    assert out.getpixel((300, 120))[0] > 150  # la niebla, clara
+    assert out.getpixel((300, 120))[0] in range(70, 120)  # la niebla, gris (Spec-860)
     assert out.getpixel((1000, 600))[0] < 40  # lo oscuro sigue oscuro
 
 
@@ -128,7 +128,7 @@ def test_la_composicion_pone_la_figura_en_silueta_con_halo_y_ojos():
     comp = im_.componer_con_luz(fondo, f, (700, 150), alfa, a)
     assert comp.getpixel((750, 500))[0] <= a.luz.silueta_techo  # la figura, oscura
     junto = 1000 + round(a.luz.halo.radio * a.lienzo.alto / 3)
-    assert comp.getpixel((junto, 400))[0] > 100  # el halo, pegado a la figura y tenue
+    assert comp.getpixel((junto, 400))[0] > 45  # el halo, pegado a la figura y tenue
     assert comp.getpixel((1000 + round(a.luz.halo.radio * a.lienzo.alto * 3), 400))[0] < 75
     r, g, b = comp.getpixel((915, 225))
     assert r > 200 and b < 120  # el ojo, amarillo
@@ -180,14 +180,66 @@ def test_mate_aplasta_los_reflejos_y_deja_los_ojos():  # D7
     assert r > 230 and b < 80
 
 
-def test_controlar_y_medir_la_luz():
+def _lisa(a, gris):
+    return Image.new("RGB", (a.lienzo.ancho, a.lienzo.alto), (gris, gris, gris))
+
+
+def test_la_foto_siempre_queda_de_noche():  # Spec-860
     a = arte()
-    foto = Image.linear_gradient("L").rotate(90).resize((1344, 768)).point(lambda v: 40 + v // 3)
-    out = im_.controlar_luz(foto.convert("RGB"), a)
-    assert out.size == (a.lienzo.ancho, a.lienzo.alto)
+    dia = _lisa(a, 90)
+    dia.paste((255, 140, 20), (600, 300, 680, 380))  # la calabaza encendida
+    out = im_.controlar_luz(dia, a)
+    assert im_.brillo(out) < 45
+    assert out.getpixel((640, 340)) == (255, 140, 20)
+    oscura = Image.new("RGB", (a.lienzo.ancho, a.lienzo.alto), (0, 0, 0))
+    oscura.paste((40, 40, 40), (0, 0, 640, 720))
+    sube = im_.controlar_luz(oscura, a)
+    assert im_.brillo(sube) > im_.brillo(oscura) and sube.getpixel((1000, 300)) == (0, 0, 0)
     luz = im_.medir_luz(out)
-    assert out.convert("L").getextrema() == (0, 255)  # negro y blanco de verdad
-    assert set(luz) == {"media", "p5", "p95"} and luz["p5"] < luz["media"] < luz["p95"]
+    assert set(luz) == {"media", "p5", "p95"}
+
+
+def test_los_bancos_se_ven_abajo_y_no_tapan_la_figura():  # Spec-860 D5
+    a = arte()
+    figura = _figura_en_cuadro(a)
+    out = im_.poner_niebla(_lisa(a, 10), figura, 7, a)
+    cielo = im_.brillo(out.crop((0, 0, 600, 150)))
+    piso = im_.brillo(out.crop((0, 450, 600, 720)))
+    assert piso > cielo + 8
+    assert out.getpixel((850, 250)) == (10, 10, 10)  # la figura
+
+
+@pytest.mark.parametrize(
+    ("caja", "espejo"), [([70, 0, 300, 720], False), ([700, 0, 930, 720], True)]
+)
+def test_en_un_interior_la_niebla_entra_por_la_ventana(caja, espejo):  # Spec-860 D6
+    a = arte()
+    m = im_.niebla_de_ventana((a.lienzo.ancho, a.lienzo.alto), caja, 7)
+    if espejo:
+        m = m.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    pie, lejos = m.crop((90, 600, 400, 720)), m.crop((1000, 200, 1280, 720))
+    assert im_.brillo(pie) > 40 and im_.brillo(lejos) < 10
+    sin = im_.niebla_de_ventana((a.lienzo.ancho, a.lienzo.alto), [], 7)
+    assert im_.brillo(sin.crop((0, 0, 1280, 450))) < 2 < im_.brillo(sin.crop((0, 660, 1280, 720)))
+
+
+def test_la_figura_clara_no_va_en_silueta():  # Spec-860
+    a = arte()
+    blanca = Image.new("RGBA", (100, 100), (200, 200, 200, 255))
+    assert im_.es_clara(blanca, a)
+    assert not im_.es_clara(Image.new("RGBA", (100, 100), (40, 40, 40, 255)), a)
+    assert not im_.es_clara(Image.new("RGBA", (100, 100), (0, 0, 0, 0)), a)
+
+
+def test_en_halloween_el_naranja_sale_de_la_calabaza():  # Spec-860 D2
+    a = arte()
+    im = _lisa(a, 80)
+    im.paste((255, 140, 20), (820, 500, 900, 560))
+    out = im_.colorear(im, _figura_en_cuadro(a), "desaturado", "halloween", a)
+    r, _, b = out.getpixel((860, 600))
+    assert r > b + 10  # al lado de la calabaza
+    assert out.getpixel((850, 180)) == (80, 80, 80)  # la cabeza, gris
+    assert out.getpixel((200, 500)) == (80, 80, 80)  # el fondo
 
 
 def test_si_la_foto_apago_los_ojos_vuelven_y_si_no_no_se_toca():
@@ -394,3 +446,24 @@ def test_el_segundo_ojo_se_encuentra_aunque_la_cabeza_se_haya_movido():  # tanda
     for x in (220, 262):
         ImageDraw.Draw(foto).ellipse((x, 260, x + 6, 266), fill=(220, 30, 25))
     assert len(im_.ojos_rojos(foto, comp, figura, arte())) == 2
+
+
+def test_cuenta_las_figuras_grandes_y_no_las_gotas():  # Spec-860: dos criaturas
+    m = Image.new("L", (1280, 720), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle((100, 100, 400, 700), fill=255)
+    d.rectangle((600, 100, 630, 130), fill=255)  # una gota
+    assert im_.contar_figuras(m) == 1
+    d.rectangle((800, 100, 1100, 700), fill=255)
+    assert im_.contar_figuras(m) == 2
+    assert im_.contar_figuras(Image.new("L", (1280, 720), 0)) == 0
+
+
+def test_una_ventana_demasiado_ancha_se_queda_en_lo_claro():  # Spec-860 D6
+    a = arte()
+    im = _lisa(a, 10)
+    im.paste((90, 90, 90), (100, 0, 400, 500))
+    x0, _, x1, _ = im_.ajustar_ventana(im, [96, 32, 653, 715], a)
+    assert x1 - x0 == a.luz.bancos.ventana_ancho and 60 <= x0 <= 120
+    assert im_.ajustar_ventana(im, [70, 0, 300, 700], a) == [70, 0, 300, 700]
+    assert im_.ajustar_ventana(im, [], a) == []

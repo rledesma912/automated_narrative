@@ -29,3 +29,5 @@ specs/
 !.env.sample
 scripts/
 logs/
+
+tmp/

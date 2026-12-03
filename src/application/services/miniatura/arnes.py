@@ -10,7 +10,8 @@
   4 opciones  Spec-820, por plantilla: ubicar → espejar si tapa lo importante → la composición
               con la luz de Yael (niebla clara, figura en silueta, halo, ojos; el tronco delante
               si está escondida) → guía de profundidad → `foto_controlnet` (una sola foto) →
-              niveles → `recortar` la figura → despegar y mate → color → JPG
+              controlar la luz (siempre de noche) → `recortar` la figura → despegar y mate → la
+              niebla (Spec-860) → color → JPG
   la casilla  Spec-840, «Lo dibujé en el lugar donde va»: las 4 opciones son las composiciones
               de `arte.yaml`. Las fieles: la figura donde la dibujó (cortada con la silueta de
               su boceto), sin espejo, y la guía de la foto son sus dos bocetos juntos. Las
@@ -37,6 +38,7 @@ from PIL import Image
 
 from src.application.services.miniatura import imagen as im_
 from src.application.services.miniatura import textos as textos_
+from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arte import CONFIG, Arte, prompt, texto
 from src.application.services.miniatura.arte import arte as cargar_arte
 from src.config import settings
@@ -121,7 +123,7 @@ class Arnes:
             i.figure_action,
             *(b.read_bytes() for b in bocetos),
             texto("ia_sistema"),
-            "textos-v3",
+            "textos-v4",
             *((texto("ia_ubicar"), texto("ia_medido")) if i.en_su_lugar else ()),
         )
         if thumb.texts and thumb.texts.input_hash == h:
@@ -134,8 +136,10 @@ class Arnes:
                 input_hash=h,
             )
         # D18: con la casilla, el lugar es el de su boceto: se mide dónde dibujó cada cosa
-        medido = await textos_.ubicar(self.llm, i, bocetos[1], self.arte) if i.en_su_lugar else ""
-        thumb.texts = await textos_.separar(self.llm, i, h, bocetos, medido)
+        medido, ventana = "", []
+        if i.en_su_lugar:
+            medido, ventana = await textos_.ubicar(self.llm, i, bocetos[1], self.arte)
+        thumb.texts = await textos_.separar(self.llm, i, h, bocetos, medido, ventana)
         return thumb.texts
 
     # ── los prompts de la foto (Spec-820 S2) ─────────────────────────────────────
@@ -199,11 +203,14 @@ class Arnes:
         c = self.arte.composiciones.get(clave)
         return c if c is not None and c.reimaginar else None
 
-    async def prompt_de_parecida(self, thumb: Thumbnail, txt: ImageTexts, escena: Path) -> str:
+    async def prompt_de_parecida(
+        self, thumb: Thumbnail, txt: ImageTexts, escena: Path
+    ) -> tuple[str, list[int]]:
         """S2d: la foto de una «Parecida» la escribe la IA mirando el boceto del personaje y la
-        escena que armó Qwen (como si fuera el boceto del lugar). Sin IA, el fijo."""
+        escena que armó Qwen (como si fuera el boceto del lugar). Sin IA, el fijo. En un interior, además, dónde quedó la
+        ventana (Spec-860)."""
         if self.llm is None:
-            return textos_.foto_fija(txt, False)
+            return textos_.foto_fija(txt, False), []
         i = thumb.input
         r = await textos_.prompts_de_foto(
             self.llm,
@@ -214,9 +221,12 @@ class Arnes:
             self.arte,
             claves=["fiel"],
         )
+        ventana: list[int] = []
+        if txt.interior:
+            _, ventana = await textos_.ubicar(self.llm, i, escena, self.arte)
         if self.liberar_llm is not None:  # la foto de la «Parecida» va en seguida en ComfyUI
             await self.liberar_llm()
-        return r["fiel"]
+        return r["fiel"], ventana
 
     # ── la GPU por turnos (D10) ──────────────────────────────────────────────────
     async def esperar_gpu(self) -> AsyncIterator[Etapa]:
@@ -346,8 +356,10 @@ class Arnes:
         esc_path: Path,
         carpeta_tanda: Path,
         semilla: int,
-    ) -> tuple[Image.Image, Image.Image, str, Image.Image]:
-        """→ (composición con la luz, guía de la foto, prompt de la foto, dónde va la figura).
+        halloween: bool,
+    ) -> tuple[Image.Image, Image.Image, str, Image.Image, list[int]]:
+        """→ (composición con la luz, guía de la foto, prompt de la foto, dónde va la figura, la
+        caja de la ventana).
 
         Fiel (D1): la figura donde la dibujó, cortada con la silueta de su boceto, sobre el
         escenario sin espejo; la guía son sus dos bocetos juntos.
@@ -358,28 +370,38 @@ class Arnes:
         i = thumb.input
         a = self.arte
         boceto_fig = Image.open(self.carpeta / i.character_sketch)
+        clara = im_.es_clara(figura, a)
         c = self._reimaginar(clave)
         if c is None:
             f, alfa = im_.en_su_lugar(figura, boceto_fig, a)
             fondo = im_.lienzo(Image.open(esc_path), a)  # sin espejo: el lugar es el de ella
-            comp = im_.componer_con_luz(fondo, f, (0, 0), alfa, a)
+            comp = im_.componer_con_luz(fondo, f, (0, 0), alfa, a, clara)
             guia = im_.guia_bocetos(boceto_fig, Image.open(self.carpeta / i.scene_sketch), a)
-            return comp, guia, fotos[clave], alfa
+            return comp, guia, fotos[clave], alfa, txt.ventana
         ref = carpeta_tanda / "personaje_ref.png"
         if not ref.exists():
             im_.sobre_gris(figura).save(ref)
-        qwen = await self.comfy.correr(
-            "reimaginar_escena",
-            {"prompt": fotos[f"reimaginar_{c.reimaginar}"], "semilla": semilla},
-            {"escenario": esc_path, "personaje": ref},
-            carpeta_tanda / f"{clave}_qwen.png",
-        )
-        escena = im_.lienzo(Image.open(qwen), a)
-        escena_png = carpeta_tanda / f"{clave}_escena.png"
-        escena.save(escena_png)
-        m0 = await self.comfy.correr(
-            "recortar", {}, {"imagen": escena_png}, carpeta_tanda / f"{clave}_escena_m.png"
-        )
+        figuras = max(1, im_.contar_figuras(figura.getchannel("A")))
+        for intento in range(2):  # Spec-860: a veces dibuja dos criaturas; se rehace una vez
+            qwen = await self.comfy.correr(
+                "reimaginar_escena",
+                {
+                    "prompt": textos_.de_noche(
+                        fotos[f"reimaginar_{c.reimaginar}"], txt.interior, halloween
+                    ),
+                    "semilla": semilla + 1000 * intento,
+                },
+                {"escenario": esc_path, "personaje": ref},
+                carpeta_tanda / f"{clave}_qwen.png",
+            )
+            escena = im_.lienzo(Image.open(qwen), a)
+            escena_png = carpeta_tanda / f"{clave}_escena.png"
+            escena.save(escena_png)
+            m0 = await self.comfy.correr(
+                "recortar", {}, {"imagen": escena_png}, carpeta_tanda / f"{clave}_escena_m.png"
+            )
+            if im_.contar_figuras(Image.open(m0)) <= figuras:
+                break
         # la criatura «fotografiada», como la pieza del personaje (E11: si no, se ve render)
         sola = Image.composite(
             escena,
@@ -403,9 +425,9 @@ class Arnes:
         )
         pieza = im_.lienzo_rgba(im_.con_alfa(Image.open(cruda), Image.open(mc)), a)
         alfa = pieza.getchannel("A")
-        prompt_foto = await self.prompt_de_parecida(thumb, txt, escena_png)
-        comp = im_.componer_con_luz(escena, pieza, (0, 0), alfa, a)
-        return comp, im_.lineas_de_escena(escena, alfa), prompt_foto, alfa
+        prompt_foto, ventana = await self.prompt_de_parecida(thumb, txt, escena_png)
+        comp = im_.componer_con_luz(escena, pieza, (0, 0), alfa, a, clara)
+        return comp, im_.lineas_de_escena(escena, alfa), prompt_foto, alfa, ventana
 
     # ── la tanda ─────────────────────────────────────────────────────────────────
     async def armar(self, thumb: Thumbnail) -> AsyncIterator[Etapa | Batch]:
@@ -432,6 +454,8 @@ class Arnes:
         carpeta_tanda.mkdir(parents=True, exist_ok=True)
         figura = Image.open(fig_path).convert("RGBA")
         apoyo = im_.apoyo(figura)
+        clara = im_.es_clara(figura, self.arte)
+        halloween = self.arte.tonos[tono].figura
         escenario = Image.open(esc_path)
         importante = Image.open(imp_path)
         batch = Batch(n=n, seed=semilla, color=i.color, tone=tono)
@@ -448,8 +472,16 @@ class Arnes:
                 carpeta_tanda / f"{clave}_guia.png",
             )
             if i.en_su_lugar:
-                comp, guia, prompt_foto, alfa = await self._componer_en_su_lugar(
-                    thumb, txt, fotos, clave, figura, esc_path, carpeta_tanda, semilla + k
+                comp, guia, prompt_foto, alfa, ventana = await self._componer_en_su_lugar(
+                    thumb,
+                    txt,
+                    fotos,
+                    clave,
+                    figura,
+                    esc_path,
+                    carpeta_tanda,
+                    semilla + k,
+                    halloween,
                 )
                 comp.save(comp_png)
                 guia.save(guia_png)
@@ -461,13 +493,14 @@ class Arnes:
                 alfa = im_.alfa_en_cuadro(f, pos, self.arte)
                 espejo = im_.espejo_conviene(alfa, importante)
                 fondo = im_.lienzo(escenario, self.arte, espejo)
-                comp = im_.componer_con_luz(fondo, f, pos, alfa, self.arte)
+                comp = im_.componer_con_luz(fondo, f, pos, alfa, self.arte, clara)
                 tronco = im_.mascara_tronco(alfa, self.arte) if detras else None
                 if tronco is not None:
                     comp = im_.pegar_tronco(comp, tronco, semilla + k, self.arte)
                 comp.save(comp_png)
                 im_.profundidad(comp, alfa, self.arte, tronco).save(guia_png)
                 prompt_foto = fotos[clave]
+                ventana = []  # la plantilla reubica: la niebla, al ras del piso
                 respeta = p.modo == "respeta"
             cambio, fuerza = self.arte.foto(clave)
             # Tanda 18: a veces la foto inventa una cabeza de más (dos pares de ojos). Se nota
@@ -476,7 +509,7 @@ class Arnes:
                 foto = await self.comfy.correr(
                     "foto_controlnet",
                     {
-                        "prompt": prompt_foto,
+                        "prompt": textos_.de_noche(prompt_foto, txt.interior, halloween),
                         "semilla": semilla + k + 1000 * intento,
                         "cambio": cambio,
                         "fuerza": fuerza,
@@ -484,7 +517,10 @@ class Arnes:
                     {"imagen": comp_png, "guia": guia_png},
                     carpeta_tanda / f"{clave}_foto.png",
                 )
-                if intento or im_.contar_ojos(Image.open(foto)) < 4:  # dos pares = otra cabeza
+                cruda = Image.open(foto)
+                de_dia = im_.brillo(cruda) > self.arte.luz.noche.de_dia  # Spec-860
+                otra_cabeza = im_.contar_ojos(cruda) >= 4  # dos pares de ojos
+                if not de_dia and not otra_cabeza:
                     break
             control = im_.controlar_luz(Image.open(foto).convert("RGB"), self.arte)
             control_png = carpeta_tanda / f"{clave}_control.png"
@@ -496,13 +532,19 @@ class Arnes:
             figura_foto = Image.open(mascara).convert("L").resize(control.size)
             if i.en_su_lugar:  # D17: a veces recorta otra cosa (la lámpara)
                 figura_foto = im_.figura_o_composicion(figura_foto, alfa, self.arte)
-            final = im_.mate(im_.despegar(control, figura_foto, self.arte), figura_foto, self.arte)
+            final = im_.despegar(control, figura_foto, self.arte)
+            if not clara:
+                final = im_.mate(final, figura_foto, self.arte)
             if respeta:  # al reinterpretar la figura se mueve (tanda 17)
                 rojos = i.en_su_lugar and textos_.retoques(i, self.arte)[0]
                 color_ojos = self.arte.retoque.ojos_rojos.color if rojos else None
                 final = im_.devolver_ojos(final, comp, figura_foto, self.arte, color_ojos)
             if i.en_su_lugar:  # Spec-840: la lámpara y lo que inventa la foto no quedan naranjas
                 final = im_.sin_calidos_afuera(final, figura_foto)
+            ventana = im_.ajustar_ventana(control, ventana, self.arte)
+            final = im_.poner_niebla(  # Spec-860: al final, para que el color la tome
+                final, figura_foto, semilla + k, self.arte, txt.interior, ventana
+            )
             final.save(carpeta_tanda / f"{clave}_sin_color.png")
             figura_foto.save(carpeta_tanda / f"{clave}_alfa.png")
             jpg = carpeta_tanda / f"{clave}.jpg"
@@ -550,4 +592,5 @@ def recolorear(thumb: Thumbnail, carpeta: Path, arte: Arte | None = None) -> Bat
             carpeta / img.file, quality=a.lienzo.calidad_jpg
         )
     batch.color, batch.tone = i.color, tono
+    titulo.redibujar(thumb, carpeta, a)  # Spec-850: el texto vuelve encima
     return batch
