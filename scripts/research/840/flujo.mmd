@@ -1,0 +1,55 @@
+flowchart TD
+  classDef ia fill:#fde2c4,stroke:#c26a1b,color:#3a2410
+  classDef gpu fill:#d8e6f5,stroke:#3b6ea8,color:#10243a
+  classDef py fill:#e3efd9,stroke:#4f7d36,color:#1c2c12
+  classDef yael fill:#f1e4f5,stroke:#86509a,color:#2e1636
+  classDef ojo fill:#fbd5d5,stroke:#b03030,color:#3a0f0f
+
+  Y["Yael carga:<br/>boceto del personaje · boceto del lugar<br/>cómo es · qué hace · cómo es el lugar<br/>☑ Lo dibujé en su lugar"]:::yael
+
+  subgraph T["1 · LA IA LOCAL ESCRIBE (gemma4) — solo texto, no dibuja"]
+    S["IA 1 · separar<br/>mira los 2 bocetos<br/>→ personaje (inglés)<br/>→ escenario cosa por cosa<br/>→ acción · a medio ver"]:::ia
+    F["IA 2 · prompts de foto<br/>mira bocetos + 3 miniaturas de referencia<br/>→ prompt de «fiel» y «fiel_foto»<br/>→ pedido a Qwen de «otro ángulo» y «otra pose»"]:::ia
+  end
+
+  Y --> S --> F
+  F --> L["Ollama suelta la GPU"]:::py
+
+  subgraph P["2 · LAS PIEZAS (ComfyUI, se reusan si nada cambió)"]
+    P1["Qwen · boceto → imagen<br/>del personaje<br/><i>usa el texto «personaje»</i>"]:::gpu
+    P2["Z-Image img2img 0,50<br/>lo vuelve foto"]:::gpu
+    P3["BiRefNet · recorta la figura"]:::gpu
+    E1["Qwen · boceto → imagen<br/>del lugar<br/><i>usa el texto «escenario»</i>"]:::gpu
+    E2["Z-Image + ControlNet 0,75<br/>guía = trazo del boceto"]:::gpu
+  end
+  L --> P1 --> P2 --> P3
+  L --> E1 --> E2
+
+  subgraph FI["3a · FIELES (fiel, fiel_foto)"]
+    C1["Python · la figura donde la dibujó,<br/>cortada con la silueta de su boceto,<br/>sobre el lugar + niebla/halo"]:::py
+    G1["Python · guía = sus 2 bocetos juntos"]:::py
+  end
+  P3 --> C1
+  E2 --> C1
+  Y --> G1
+
+  subgraph PA["3b · PARECIDAS (otro ángulo, otra pose)"]
+    Q["Qwen · reimaginar escena<br/>(lugar hecho + personaje hecho<br/>+ pedido de la IA 2)<br/>⚠ acá se decide la escala,<br/>la pose y qué muebles quedan"]:::ojo
+    Q2["recorta la criatura → Z-Image 0,50<br/>→ la vuelve foto"]:::gpu
+    F3["IA 3 · mira la escena de Qwen<br/>→ prompt de la foto<br/>(Ollama carga y vuelve a soltar)"]:::ia
+    G2["Python · guía = líneas grandes<br/>de la escena de Qwen"]:::py
+  end
+  P3 --> Q
+  E2 --> Q
+  F --> Q
+  Q --> Q2 --> F3 --> G2
+
+  FOTO["Z-Image + ControlNet · LA FOTO<br/>respeta: redibuja 62 %, guía 0,60<br/>reinterpreta (fiel_foto): 80 %, guía 0,50<br/>⚠ lo que el prompt no nombra<br/>lo reinventa (o lo borra)"]:::ojo
+  C1 --> FOTO
+  G1 --> FOTO
+  F -->|prompt fiel / fiel_foto| FOTO
+  G2 --> FOTO
+  F3 -->|prompt parecida| FOTO
+
+  FOTO --> N["Python · niveles · BiRefNet recorta la figura<br/>despegar · mate · color gris azulado<br/>luces cálidas solo en la figura"]:::py
+  N --> J["4 JPG en «Miniaturas»"]:::yael

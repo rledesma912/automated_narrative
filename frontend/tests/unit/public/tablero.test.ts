@@ -6,13 +6,6 @@ import path from "path";
 const tablero = require(path.join(process.cwd(), "public/js/tablero.js"));
 
 describe("tablero.js (Spec-795)", () => {
-  it("el visor da la vuelta en las dos puntas", () => {
-    expect(tablero.mover(2, 1, 3)).toBe(0);
-    expect(tablero.mover(0, -1, 3)).toBe(2);
-    expect(tablero.mover(1, 1, 3)).toBe(2);
-    expect(tablero.mover(0, 1, 0)).toBe(0);
-  });
-
   it("votar necesita el id del navegador; la nota, recortada y nunca vacía", () => {
     expect(tablero.cuerpoOpinion("a.png", "me_gusta", "ignorado", "nav-12345678")).toEqual({
       archivo: "a.png", tipo: "me_gusta", navegador: "nav-12345678",

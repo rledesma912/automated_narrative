@@ -33,7 +33,7 @@ Que todo lo visual del proyecto (pruebas, comparaciones, conceptos, diagramas) t
 ### 1.1 `/tablero`
 - «Tablero» en el menú lateral (ícono de tablero), después de «Miniaturas».
 - Filtro por **proyecto** (pestañas o chips: «Todos», «Calabaza», «Miniaturas»…, sacados de las entregas que hay).
-- Lista de **entregas**, la más nueva arriba. Cada tarjeta: título, proyecto (chip), fecha, el texto corto y una tira de miniaturas de sus imágenes, con cuántas opiniones tiene.
+- Lista de **entregas**, la más nueva arriba (en el mismo día manda la hora de su archivo más nuevo; corregir el texto no la mueve). Cada tarjeta: título, proyecto (chip), fecha, el texto corto y una tira de miniaturas de sus imágenes, con cuántas opiniones tiene.
 
 ### 1.2 `/tablero/{entrega}`
 - Título, fecha, proyecto y **«Qué mirar»**: el texto que escribe Claude (Markdown simple: párrafos, listas, negritas).

@@ -38,7 +38,8 @@
 
   async function onCampo(el) {
     const campo = el.name;
-    const valor = el.value;
+    // Spec-840: la casilla «Lo dibujé en el lugar donde va» se guarda como sí/no
+    const valor = el.type === "checkbox" ? el.checked : el.value;
     if (campo === "color") {
       const tono = root().querySelector("[data-tono]");
       if (tono) tono.classList.toggle("hidden", valor === "byn");

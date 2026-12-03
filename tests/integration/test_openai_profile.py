@@ -134,7 +134,8 @@ def test_el_nombre_que_ven_las_chicas(model, nombre):
 
 
 def test_el_perfil_de_sol_carga_con_todos_sus_roles():
-    """Spec-740 F6: todo en GPT-5.6 Sol; la Voz y el Guion razonan poco, el JSON sin razonar."""
+    """Spec-740 F6: todo en GPT-5.6 Sol; la Voz y el Guion razonan poco, el JSON sin razonar.
+    Spec-840: menos las miniaturas, que van en gemma4 local."""
     from pathlib import Path
 
     import yaml
@@ -147,9 +148,29 @@ def test_el_perfil_de_sol_carga_con_todos_sus_roles():
     _, profile = _resolve_active_profile(core, env_override="openai-sol")
     assert profile["provider"] == "openai"
     assert set(LLM_ROLES) <= set(profile["roles"])
+    mini = profile["roles"].pop("miniatura")
+    assert (mini["provider"], mini["model"]) == ("ollama", "gemma4:12b")
     for role, cfg in profile["roles"].items():
         assert cfg["model"] == "gpt-5.6-sol", role
         assert "temperature" not in cfg  # los que razonan no la aceptan
         assert not cfg.get("respaldo")  # Spec-600 D3
         assert cfg["reasoning_effort"] == ("low" if role in ("voz", "guion") else "none"), role
     assert nombre_del_modelo("gpt-5.6-sol") == "GPT-5.6 Sol"
+
+
+def test_las_miniaturas_van_a_ollama_en_el_perfil_de_sol(monkeypatch):
+    """Spec-840: el rol `miniatura` (fuera de LLM_ROLES) también entra en el ruteo por rol."""
+    from src import config
+    from src.infrastructure.adapters.ollama_adapter import OllamaAdapter
+    from src.infrastructure.adapters.openai_adapter import OpenAIAdapter
+    from src.infrastructure.factories import LLMFactory
+
+    monkeypatch.setenv("LLM_PROFILE", "openai-sol")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    config.use_profile("openai-sol")
+    try:
+        r = LLMFactory._build(False, None)
+    finally:
+        config.use_profile(None)
+    assert isinstance(r._by_role["miniatura"], OllamaAdapter)
+    assert isinstance(r._by_role["voz"], OpenAIAdapter)

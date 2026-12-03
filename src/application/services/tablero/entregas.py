@@ -95,6 +95,12 @@ def leer(carpeta: Path) -> Entrega:
     return entrega
 
 
+def _hora(carpeta: Path, entrega: Entrega) -> int:
+    """Cuándo se hizo la prueba: su archivo más nuevo. Ordena las del mismo día. El
+    `entrega.yaml` no cuenta: corregir un texto no la mueve de lugar."""
+    return max((carpeta / a.archivo).stat().st_mtime_ns for a in entrega.archivos())
+
+
 def leer_todas(base: Path | None = None) -> tuple[list[Entrega], list[Invalida]]:
     """Todas las entregas, la más nueva primero, y las carpetas que no validan."""
     base = base or carpeta_tablero()
@@ -109,7 +115,7 @@ def leer_todas(base: Path | None = None) -> tuple[list[Entrega], list[Invalida]]
             entregas.append(leer(carpeta))
         except EntregaInvalidaError as e:
             invalidas.append(Invalida(carpeta.name, str(e)))
-    entregas.sort(key=lambda e: (e.fecha, e.id), reverse=True)
+    entregas.sort(key=lambda e: (e.fecha, _hora(base / e.id, e), e.id), reverse=True)
     return entregas, invalidas
 
 

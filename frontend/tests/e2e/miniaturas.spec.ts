@@ -42,6 +42,19 @@ test("el formulario se guarda solo y el boceto se ve después de subirlo", async
   expect(vista.input.character_sketch).toBe("bocetos/personaje.png");
 });
 
+test("la casilla «Lo dibujé en el lugar donde va» y «¿Qué está haciendo?» se guardan solos (Spec-840)", async ({ page, request }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  await page.locator("#m-accion").fill("Está entrando por la ventana, agarrado del marco");
+  await page.locator('input[name="en_su_lugar"]').check();
+  await expect.poll(async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).input)
+    .toMatchObject({ en_su_lugar: true, figure_action: "Está entrando por la ventana, agarrado del marco" });
+  await page.reload();
+  await expect(page.locator('input[name="en_su_lugar"]')).toBeChecked();
+  await page.locator('input[name="en_su_lugar"]').uncheck();
+  await expect.poll(async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).input.en_su_lugar)
+    .toBe(false);
+});
+
 test("blanco y negro esconde el tono", async ({ page }) => {
   await page.goto(`/miniaturas/${STORY_ID}`);
   await expect(page.locator("[data-tono]")).toBeVisible();

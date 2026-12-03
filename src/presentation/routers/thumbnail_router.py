@@ -5,7 +5,8 @@
 - `PUT /stories/{id}/thumbnail`: guarda los campos (autoguardado). Si cambian el color o el
   tono y hay una tanda, la recolorea sin GPU.
 - `POST /stories/{id}/thumbnail/sketches/{personaje|escenario}`: sube un boceto (PNG o JPG).
-- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{plantilla}.jpg`.
+- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{opcion}.jpg` (una
+  plantilla o, con la casilla «Lo dibujé en el lugar donde va», una composición, Spec-840).
 """
 
 from __future__ import annotations
@@ -42,6 +43,8 @@ class ThumbnailUpdate(BaseModel):
     place_description: str | None = None
     color: Color | None = None
     tone: str | None = None
+    figure_action: str | None = None  # Spec-840: «¿Qué está haciendo?»
+    en_su_lugar: bool | None = None  # Spec-840: «Lo dibujé en el lugar donde va»
 
 
 async def _story_or_404(story_id: str):
@@ -84,7 +87,8 @@ def _vista(thumb: Thumbnail) -> dict:
     data["tono_propuesto"] = a.tono_del_lugar(thumb.input.place_description)
     data["tono_efectivo"] = a.tono_valido(thumb.input.tone, thumb.input.place_description)
     data["tonos"] = [{"id": k, "nombre": t.nombre} for k, t in a.tonos.items()]
-    data["plantillas"] = [{"id": k, "nombre": p.nombre} for k, p in a.plantillas.items()]
+    # las 8 opciones posibles (las plantillas y, con la casilla, las composiciones, Spec-840)
+    data["plantillas"] = [{"id": k, "nombre": n} for k, n in a.nombres().items()]
     return data
 
 
@@ -158,7 +162,7 @@ async def get_sketch(story_id: str, tipo: Literal["personaje", "escenario"]):
 
 @router.get("/stories/{story_id}/thumbnail/images/{tanda}/{plantilla}.jpg")
 async def get_image(story_id: str, tanda: int, plantilla: str):
-    if plantilla not in arte().plantillas:
+    if plantilla not in arte().nombres():
         raise HTTPException(status_code=404, detail=message("miniatura.no_existe"))
     ruta = carpeta_de(story_id) / f"tanda_{tanda}" / f"{plantilla}.jpg"
     if not ruta.exists():
