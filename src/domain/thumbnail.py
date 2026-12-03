@@ -51,6 +51,9 @@ class ImageTexts(BaseModel):
     # Spec-840: lo que hace, en inglés y en positivo (lo que se ve y lo que queda tapado)
     accion: str = ""
     medido: str = ""  # Spec-840 D18: dónde dibujó cada cosa del lugar
+    # Spec-860: dónde entra la niebla (interior: por la ventana, caja de 0 a 1000)
+    interior: bool = False
+    ventana: list[int] = Field(default_factory=list)
     input_hash: str = ""
     # Spec-820 S2: el prompt de la foto única de cada plantilla, escrito por la IA (o el fijo).
     # Spec-840: con la casilla, el de cada toma fiel y el pedido de cada «Parecida»

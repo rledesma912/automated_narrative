@@ -8,6 +8,7 @@ Devolvé:
 - relacion: en castellano y corto, qué está haciendo el personaje en el lugar y dónde (sale sobre todo de «Qué está haciendo»; también de lo que haya dicho en los otros textos). Decí qué parte del cuerpo se ve y qué parte queda tapada y con qué. Vacío si no dijo nada.
 - accion: lo mismo que la relación, en inglés y en positivo, como lo vería un fotógrafo: qué hace, qué parte del cuerpo se ve, dónde se apoya y qué toca, y con qué queda tapado el resto (por ejemplo, «climbing in through the open window: its head, chest and long arms lean in over the windowsill, the rest of its body stays outside, hidden behind the wall»). Vacío si no dijo nada.
 - a_medio_ver: «mucho» si el personaje está escondido, tapado o asomándose (también si entra o sale por una ventana o una puerta y parte del cuerpo queda del otro lado); «poco» si se pierde en la niebla o en la oscuridad; «no» si no dice nada de eso.
+- interior: true si el lugar es adentro de una casa, un cuarto, un pasillo o un vehículo; false si es al aire libre (una casa vista desde afuera es al aire libre).
 
 Reglas:
 - Todo en positivo: describí lo que hay. Nunca escribas lo que no hay ni uses «no», «not», «without», «nobody» o «empty of».

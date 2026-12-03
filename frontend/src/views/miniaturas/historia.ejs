@@ -102,7 +102,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
         <option value="" <%= i.tone ? '' : 'selected' %>>Según el lugar: <%= tonoNombre(thumb.tono_propuesto) %></option>
         <% thumb.tonos.forEach(t => { %><option value="<%= t.id %>" <%= i.tone === t.id ? 'selected' : '' %>><%= t.nombre %></option><% }) %>
       </select>
-      <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Sale del lugar: bosque en verde, mar en azul. Halloween pone a la figura en naranja.</p>
+      <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Sale del lugar: bosque y mar en azul, campo en verde. En Halloween, el naranja sale solo de la calabaza. Siempre es de noche y con niebla.</p>
     </div>
     <% if (tanda) { %><p class="pista-forge mt-3"><i data-lucide="info"></i>Cambiar el color o el tono rehace las 4 al instante, sin armarlas de nuevo.</p><% } %>
   </section>

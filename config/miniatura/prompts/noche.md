@@ -1,0 +1,1 @@
+A real, underexposed photograph taken in the dead of night, very low light, thick dark grey fog. The sky is black, the background sinks into deep shadow and fog, the shapes far away are barely visible.

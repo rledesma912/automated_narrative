@@ -1,1 +1,1 @@
-The creature from image 2 {accion}, in the place from image 1, {variacion}. Keep the creature exactly as in image 2: {personaje} The place looks like image 1: {escenario} Real photograph, dark, with pale cold light behind the creature.
+The creature from image 2 {accion}, in the place from image 1, {variacion}. Keep the creature exactly as in image 2: {personaje} The place looks like image 1: {escenario} Real photograph at night, very dark, with a faint cold light behind the creature.

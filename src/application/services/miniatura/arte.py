@@ -83,12 +83,12 @@ class Tono(BaseModel):
     nombre: str
     colores: Annotated[list[Rgb], Field(min_length=3, max_length=3)]
     fuerza: float = Field(ge=0, le=1)
-    figura: bool = False  # Halloween: se tiñe la figura y el fondo queda gris
+    figura: bool = False  # Halloween: el naranja sale de las luces de la figura
     lugares: list[str] = Field(default_factory=list)
 
 
 class Niebla(BaseModel):
-    """S0: lo que ya es claro y difuso del fondo (lo lejano) se vuelve niebla blanca."""
+    """S0: lo que ya es claro y difuso del fondo (lo lejano) se vuelve niebla."""
 
     gris: int = 200
     desde: int = 30
@@ -115,17 +115,6 @@ class Tronco(BaseModel):
     oscuro: list[int] = Field(default_factory=lambda: [22, 58], min_length=2, max_length=2)
 
 
-class Control(BaseModel):
-    """Después de la foto: niveles y niebla (Python controla, no pinta)."""
-
-    negro: float = 1.0  # % que se recorta en el negro
-    blanco: float = 0.3
-    niebla_desde: int = 50
-    niebla_rango: int = 80
-    niebla_fuerza: float = 0.7
-    niebla_color: Rgb = Field(default_factory=lambda: [150, 158, 165])
-
-
 class Despegar(BaseModel):
     anillo: float = 0.05
     difuminado: float = 0.04
@@ -141,6 +130,31 @@ class Mate(BaseModel):
     nucleo: float = 0.012
 
 
+class Clara(BaseModel):
+    """Spec-860: cuándo una figura es clara y cuánto se oscurece en la composición."""
+
+    desde: int = 75
+    factor: float = 0.55
+
+
+class Noche(BaseModel):
+    """Spec-860: el brillo medio de la foto, siempre de noche y sin perderse."""
+
+    piso: float = 28
+    ganancia_max: float = 2.2
+    techo: float = 38
+    gamma_max: float = 2.6
+    de_dia: float = 70
+
+
+class Bancos(BaseModel):
+    """Spec-860 D5 y D6: la niebla que se ve."""
+
+    fuerza: float = 0.85
+    color: Rgb = Field(default_factory=lambda: [150, 156, 162])
+    velo: float = 0.12
+
+
 class Ubicacion(BaseModel):
     """Spec-840 D18: de la caja de cada cosa (0–1000) a su posición en palabras."""
 
@@ -148,6 +162,13 @@ class Ubicacion(BaseModel):
     derecha: int = 620
     adelante: int = 950
     nombres: dict[str, str] = Field(default_factory=dict)
+
+
+class Ventana(BaseModel):
+    """Spec-860 D6: qué cosas del boceto son una ventana."""
+
+    palabra: str = "window"
+    excluye: list[str] = Field(default_factory=list)
 
 
 class OjosRojos(BaseModel):
@@ -188,9 +209,11 @@ class Luz(BaseModel):
     profundidad_gamma: float = 2.2
     profundidad_anillo: float = 0.07
     tronco: Tronco = Field(default_factory=Tronco)
-    control: Control = Field(default_factory=Control)
     despegar: Despegar = Field(default_factory=Despegar)
     mate: Mate = Field(default_factory=Mate)
+    clara: Clara = Field(default_factory=Clara)
+    noche: Noche = Field(default_factory=Noche)
+    bancos: Bancos = Field(default_factory=Bancos)
 
 
 class Arte(BaseModel):
@@ -205,6 +228,7 @@ class Arte(BaseModel):
     modos: dict[str, Modo] = Field(default_factory=dict)
     luz: Luz = Field(default_factory=Luz)
     ubicacion: Ubicacion = Field(default_factory=Ubicacion)  # Spec-840
+    ventana: Ventana = Field(default_factory=Ventana)  # Spec-860
     retoque: Retoque = Field(default_factory=Retoque)  # Spec-840
     # D8: palabras que, si aparecen en un prompt de la IA, se dibujan (la cámara, una luna que no
     # está en el lugar). La clave es la palabra; el valor, las del lugar que la permiten.
