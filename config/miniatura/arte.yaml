@@ -15,6 +15,32 @@ plantillas:
   C_primer_plano: { nombre: "Primer plano", cx: 0.68, alto: 1.0, recorte: 0.70, modo: reinterpreta, fuerza: 0.58 }
   B_lugar:        { nombre: "Manda el lugar", cx: 0.70, alto: 0.40, recorte: 1.0, modo: reinterpreta, fuerza: 0.55 }
 
+# Spec-840: con la casilla «Lo dibujé en el lugar donde va» las 4 opciones son estas, en vez de
+# las plantillas. Las fieles respetan sus dos bocetos tal cual (posición, tamaño, encuadre: sin
+# recorte, sin espejo, sin reubicar, D1); entre ellas cambia solo cuánto se reinterpreta la foto.
+# Las «Parecida» (D2): Qwen reimagina la escena con la criatura y el lugar ya hechos y la escena
+# nueva sigue el MISMO camino que las fieles (S2d). `variacion`: lo que se le pide a Qwen si no
+# hay IA que escriba el pedido (en inglés, en positivo).
+composiciones:
+  fiel:            { nombre: "Como la dibujaste", modo: respeta }
+  fiel_foto:       { nombre: "Como la dibujaste, más foto", modo: reinterpreta }
+  parecida_angulo:
+    nombre: "Parecida: otro ángulo"
+    modo: respeta
+    reimaginar: angulo
+    variacion: "seen from a different angle and from another spot in the same kind of place"
+  parecida_pose:
+    nombre: "Parecida: otra pose"
+    modo: respeta
+    reimaginar: pose
+    variacion: "in a closer view, in another pose, doing the same thing"
+
+# Spec-840 S0d: la figura en su lugar. La pieza queda donde salió (Qwen ya respeta el lugar del
+# boceto) y se corta con la silueta del boceto, un poco más ancha por el pelo (`ensanche`, del
+# alto del cuadro): lo que inventó la pieza (una pierna) se va. `umbral`: cuánto se aparta un
+# trazo del color del fondo del boceto.
+en_su_lugar: { umbral: 40, ensanche: 0.014 }
+
 # Spec-820: la foto única (Z-Image + ControlNet con la guía de profundidad) sobre la composición.
 # Tandas 11–14 de Peter: respeta = 0,62 / 0,60; reinterpreta = 0,80 / 0,50.
 modos:
@@ -34,6 +60,32 @@ luz:
   despegar: { anillo: 0.03, difuminado: 0.02, fuerza: 0.4 }
   mate: { techo: 42, compresion: 0.25 }
 
+# Spec-840 D18 (solo con la casilla): la IA señala cada cosa del boceto del lugar con una caja de
+# 0 a 1000 y Python dice dónde está con estas palabras.
+ubicacion:
+  izquierda: 430
+  derecha: 620
+  adelante: 950
+  nombres:
+    izquierda: "on the left"
+    centro: "in the center"
+    derecha: "on the right"
+    izquierda_adelante: "in the left foreground"
+    centro_adelante: "in the center foreground"
+    derecha_adelante: "in the right foreground"
+
+# Spec-840 D14 y D15 (solo con la casilla, en color y sin Halloween): los ojos rojos se copian de la
+# foto y las manchas naranjas que la foto inventa en la figura pasan al tono del lugar. Se lee de
+# «cómo es» y «qué está haciendo», por comienzo de palabra y frase por frase. Con algo de `calido` o
+# de `rojo` (fuera de los ojos) no se limpia nada: puede ser a propósito.
+retoque:
+  ojos: [ojo, mirada, pupila, eye]
+  rojo: [roj, carmes, escarlata, crimson]
+  calido:
+    [vela, velas, candel, calabaza, fuego, llama, arde, ardiendo, antorcha, farol, linterna, lámpara,
+     lampara, brasa, incendi, fogata, hoguera, sangr, naranja, anaranjad, pelirroj, dorad, amarill,
+     candle, pumpkin, fire, flame, torch, lantern, lamp, blood, orange, golden, yellow]
+
 # D8: lo que la IA no puede nombrar en un prompt de foto (el modelo lo dibuja), salvo que el
 # lugar de Yael lo traiga (la lista de la derecha).
 se_dibujan:
@@ -44,6 +96,8 @@ se_dibujan:
   halo: []          # tanda 17: dibujó un aro de ángel sobre la cabeza
   moon: [luna, moon]
   lantern: [farol, linterna, lámpara, lantern]
+  sketch: []        # Spec-840 S1: «faithful to the sketch» → lo dibuja como dibujo
+  illustration: []
 
 # E3c: la curva de oscuridad del escenario antes de «fotografiarlo».
 # T6.6 (E11i): la foto lleva el boceto de guía (ControlNet a `guia`), así Z-Image puede cambiar
@@ -70,8 +124,10 @@ color: { tope_desaturado: 40 }
 tonos:
   gris_azul:
     nombre: "Gris frío azulado (bosque, niebla)"
-    colores: [[3, 5, 8], [86, 98, 108], [222, 230, 237]]
-    fuerza: 0.6
+    # Spec-840 D8: Yael eligió el azul «más acentuado» (antes [[3,5,8],[86,98,108],[222,230,237]]
+    # a 0,6: casi blanco y negro). Medido: b − r +46, saturación 117 (su Peter +23 / 51).
+    colores: [[0, 8, 14], [52, 86, 108], [196, 226, 240]]
+    fuerza: 1.0
     lugares: [bosque, niebla, selva, monte, pinos, cerro, sierra, montaña]
   verde:
     nombre: "Verde (campo)"

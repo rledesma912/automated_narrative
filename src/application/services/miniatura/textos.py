@@ -8,6 +8,7 @@ salía «fotografiada» como una persona.
 """
 
 import io
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +17,7 @@ from pydantic import BaseModel, create_model
 
 from src.application.services.authoring.structured_llm import generate_structured
 from src.application.services.miniatura.arte import Arte, texto
+from src.domain.exceptions import LLMStructuredOutputError
 from src.domain.interfaces import ImagenEntrada, LLMProvider
 from src.domain.thumbnail import ImageTexts, ThumbnailInput
 
@@ -29,11 +31,86 @@ class _Salida(BaseModel):
     personaje: str
     escenario: str
     relacion: str
+    accion: str  # Spec-840: lo que hace, en inglés y en positivo
     a_medio_ver: Literal["no", "poco", "mucho"]
 
 
+class _Cosa(BaseModel):
+    cosa: str
+    caja: list[int]  # x0, y0, x1, y1, de 0 a 1000
+
+
+class _Cosas(BaseModel):
+    cosas: list[_Cosa]
+
+
+def posicion(caja: list[int], arte: Arte) -> str:
+    """D18: de la caja, la posición en palabras (izquierda, centro o derecha; adelante si llega
+    abajo)."""
+    u = arte.ubicacion
+    x0, _, x1, y1 = caja
+    x = (x0 + x1) / 2
+    lado = "izquierda" if x < u.izquierda else "derecha" if x > u.derecha else "centro"
+    return u.nombres[f"{lado}_adelante" if y1 >= u.adelante else lado]
+
+
+async def ubicar(llm: LLMProvider, i: ThumbnailInput, boceto: Path, arte: Arte) -> str:
+    """D18: la IA local señala cada cosa en el boceto y Python dice dónde está: sola ponía a la
+    izquierda lo que estaba a la derecha. Vacío si no se pudo."""
+    try:
+        r, _ = await generate_structured(
+            llm,
+            role=ROLE,
+            prompt=texto("ia_ubicar", lugar=i.place_description),
+            system_prompt="",
+            output=_Cosas,
+            images=[boceto_para_la_ia(boceto)],
+        )
+    except LLMStructuredOutputError:
+        return ""
+    cosas = [c for c in r.cosas if len(c.caja) == 4 and c.cosa.strip()]
+    return "\n".join(f"- {c.cosa.strip()}: {posicion(c.caja, arte)}" for c in cosas)
+
+
+def _medido(lista: str) -> str:
+    return texto("ia_medido", lista=lista) if lista else ""
+
+
+def escenario_medido(medido: str, escenario: str) -> str:
+    """D18: el lugar, con la lista medida tal cual; de la IA queda solo la última frase (lo que se
+    ve a lo lejos). Al redactar volvía a correr las cosas de lado."""
+    if not medido:
+        return escenario
+    cosas = "; ".join(x.removeprefix("- ").replace(": ", " ") for x in medido.splitlines())
+    lejos = re.split(r"(?<=\.)\s+", escenario.strip())[-1]
+    return f"{cosas[:1].upper()}{cosas[1:]}. {lejos}"
+
+
+def _accion(i: ThumbnailInput) -> str:
+    return i.figure_action.strip() or "-"
+
+
+def retoques(i: ThumbnailInput, arte: Arte) -> tuple[bool, bool]:
+    """Spec-840 D14 y D15: (los ojos son rojos, se limpian las manchas naranjas). Se limpia solo si
+    nada de lo que escribió Yael puede ser cálido a propósito y los ojos no son de otro color."""
+    r = arte.retoque
+
+    def trae(frase: str, raices: list[str]) -> bool:
+        return any(re.search(rf"\b{re.escape(x)}", frase) for x in raices)
+
+    texto_ = f"{i.figure_description}. {i.figure_action}".lower()
+    frases = re.split(r"[.,;:\n]|\by\b|\bcon\b|\band\b|\bwith\b", texto_)
+    de_ojos = [f for f in frases if trae(f, r.ojos)]
+    otras = [f for f in frases if f not in de_ojos]
+    rojos = any(trae(f, r.rojo) for f in de_ojos)
+    a_proposito = trae(texto_, r.calido) or any(trae(f, r.rojo) for f in otras)
+    return rojos, not a_proposito and (rojos or not de_ojos)
+
+
 def pedido(i: ThumbnailInput) -> str:
-    return texto("ia_pedido", personaje=i.figure_description, lugar=i.place_description)
+    return texto(
+        "ia_pedido", personaje=i.figure_description, accion=_accion(i), lugar=i.place_description
+    )
 
 
 def boceto_para_la_ia(ruta: Path) -> ImagenEntrada:
@@ -56,20 +133,23 @@ async def separar(
     i: ThumbnailInput,
     input_hash: str,
     bocetos: list[Path] | None = None,
+    medido: str = "",
 ) -> ImageTexts:
     r, _ = await generate_structured(
         llm,
         role=ROLE,
-        prompt=pedido(i),
+        prompt=pedido(i) + _medido(medido),
         system_prompt=texto("ia_sistema"),
         output=_Salida,
         images=[boceto_para_la_ia(b) for b in bocetos or []],
     )
     return ImageTexts(
         personaje=" ".join(r.personaje.split()),
-        escenario=" ".join(r.escenario.split()),
+        escenario=escenario_medido(medido, " ".join(r.escenario.split())),
         relacion=" ".join(r.relacion.split()),
+        accion=" ".join(r.accion.split()),
         a_medio_ver=r.a_medio_ver,
+        medido=medido,
         input_hash=input_hash,
     )
 
@@ -80,8 +160,28 @@ class _Foto(BaseModel):
     luz: str  # qué luz y qué cobertura eligió, en castellano (para el registro)
 
 
-def _salida_fotos(claves: list[str]) -> type[BaseModel]:
-    return create_model("_Fotos", **{k: (_Foto, ...) for k in claves})
+def _salida_fotos(claves: list[str], reimaginar: list[str] = ()) -> type[BaseModel]:
+    campos: dict = {k: (_Foto, ...) for k in claves}
+    campos |= {f"reimaginar_{v}": (str, ...) for v in reimaginar}
+    return create_model("_Fotos", **campos)
+
+
+def sistema_de_fotos(en_su_lugar: bool) -> str:
+    """La guía de la IA de las fotos: lo común y las tomas (las 4 plantillas o, con la casilla,
+    las de su composición y los pedidos de «Parecida», Spec-840)."""
+    tomas = "ia_foto_tomas_en_su_lugar" if en_su_lugar else "ia_foto_tomas_plantillas"
+    return texto("ia_foto_sistema", tomas=texto(tomas))
+
+
+def reimaginar_fijo(t: ImageTexts, variacion: str) -> str:
+    """El pedido a Qwen para «Parecida» sin IA (o si la IA nombra lo que se dibuja)."""
+    return texto(
+        "reimaginar",
+        accion=t.accion or texto("reimaginar_sin_accion"),
+        variacion=variacion,
+        personaje=t.personaje,
+        escenario=t.escenario,
+    )
 
 
 def foto_fija(t: ImageTexts, detras: bool) -> str:
@@ -111,20 +211,34 @@ async def prompts_de_foto(
     bocetos: list[Path],
     refs: list[Path],
     arte: Arte,
+    claves: list[str] | None = None,
+    reimaginar: dict[str, str] | None = None,
+    medir: bool = False,
 ) -> dict[str, str]:
     """S2: la IA de la nube escribe el prompt de cada plantilla mirando los bocetos y las
     miniaturas de referencia (solo la luz). Las imágenes las hace Z-Image (D1). Si un prompt
-    nombra algo que se dibuja (D8), se pide de nuevo una vez; si insiste, va el fijo."""
-    claves = list(arte.plantillas)
+    nombra algo que se dibuja (D8), se pide de nuevo una vez; si insiste, va el fijo.
+
+    Spec-840: con la casilla, `claves` son las tomas fieles y `reimaginar` ({variación: pedido
+    sin IA}) suma los pedidos de «Parecida» (`reimaginar_<variación>` en la salida). Para la
+    foto de una «Parecida», `bocetos` = el del personaje y la escena que armó Qwen."""
+    en_su_lugar = claves is not None
+    claves = claves if claves is not None else list(arte.plantillas)
+    reimaginar = reimaginar or {}
     pedido_ = texto(
         "ia_foto_pedido",
         personaje=i.figure_description,
+        accion=_accion(i),
         lugar=i.place_description,
         relacion=t.relacion or "-",
+        escenario=t.escenario,  # Spec-840: cosa por cosa, para que la foto no las borre
         plantillas=", ".join(claves),
     )
+    if medir:
+        pedido_ += _medido(t.medido)
     imagenes = [boceto_para_la_ia(p) for p in [*bocetos, *refs]]
-    salida = _salida_fotos(claves)
+    salida = _salida_fotos(claves, list(reimaginar))
+    claves = [*claves, *(f"reimaginar_{v}" for v in reimaginar)]
     fotos: dict[str, str] = {}
     malas: list[str] = []
     for intento in range(2):
@@ -133,7 +247,7 @@ async def prompts_de_foto(
             llm,
             role=ROLE,
             prompt=pedido_ + aviso,
-            system_prompt=texto("ia_foto_sistema"),
+            system_prompt=sistema_de_fotos(en_su_lugar),
             output=salida,
             images=imagenes,
         )
@@ -141,7 +255,8 @@ async def prompts_de_foto(
         for k in claves:
             if k in fotos:
                 continue
-            p = " ".join(getattr(r, k).prompt.split())
+            valor = getattr(r, k)
+            p = " ".join((valor if isinstance(valor, str) else valor.prompt).split())
             dibujan = se_dibujan(p, i.place_description, arte)
             if dibujan and intento == 0:
                 malas += dibujan
@@ -150,6 +265,8 @@ async def prompts_de_foto(
         if not malas:
             break
     escondida = t.a_medio_ver == "mucho"
+    for v, variacion in reimaginar.items():
+        fotos.setdefault(f"reimaginar_{v}", reimaginar_fijo(t, variacion))
     for k in claves:
         fotos.setdefault(k, foto_fija(t, escondida and k in arte.fundido.detras_en))
     return fotos
