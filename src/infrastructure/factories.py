@@ -40,7 +40,10 @@ class LLMFactory:
         if provider:
             return LLMFactory._single(provider)
 
-        by_role = {role: settings.role_provider(role) for role in LLM_ROLES}
+        # Spec-840: las miniaturas pueden ir en otro proveedor (gemma4 local en `openai-sol`);
+        # entran en el ruteo solo si el perfil declara el rol (no cuentan en el costo del relato).
+        roles = LLM_ROLES + (("miniatura",) if settings.has_role("miniatura") else ())
+        by_role = {role: settings.role_provider(role) for role in roles}
         # Spec-720 D6: el respaldo de un rol (otro proveedor) también entra en el ruteo.
         respaldo = {
             role: cfg

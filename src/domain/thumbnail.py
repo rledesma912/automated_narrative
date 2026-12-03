@@ -27,6 +27,10 @@ class ThumbnailInput(BaseModel):
     tone: str = ""  # D25: vacío = el que propone el lugar
     character_sketch: str | None = None  # nombre del archivo en la carpeta de la historia
     scene_sketch: str | None = None
+    # Spec-840: «¿Qué está haciendo?» (llega a los textos y a los prompts de la foto, D5) y la
+    # casilla «Lo dibujé en el lugar donde va»: las 4 opciones respetan sus dos bocetos juntos
+    figure_action: str = ""
+    en_su_lugar: bool = False
 
 
 class Part(BaseModel):
@@ -44,8 +48,13 @@ class ImageTexts(BaseModel):
     escenario: str
     relacion: str = ""
     a_medio_ver: Literal["no", "poco", "mucho"] = "no"
+    # Spec-840: lo que hace, en inglés y en positivo (lo que se ve y lo que queda tapado)
+    accion: str = ""
+    medido: str = ""  # Spec-840 D18: dónde dibujó cada cosa del lugar
     input_hash: str = ""
-    # Spec-820 S2: el prompt de la foto única de cada plantilla, escrito por la IA (o el fijo)
+    # Spec-820 S2: el prompt de la foto única de cada plantilla, escrito por la IA (o el fijo).
+    # Spec-840: con la casilla, el de cada toma fiel y el pedido de cada «Parecida»
+    # (`reimaginar_<variación>`) para reimaginar la escena
     fotos: dict[str, str] = Field(default_factory=dict)
     fotos_hash: str = ""
 
@@ -53,7 +62,7 @@ class ImageTexts(BaseModel):
 class ThumbnailImage(BaseModel):
     """Una de las 4 opciones."""
 
-    template: str  # la plantilla (D21)
+    template: str  # la plantilla (D21) o, con la casilla, la composición (Spec-840)
     file: str
     fused: bool = True
 

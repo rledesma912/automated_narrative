@@ -1,5 +1,6 @@
 """Spec-795: leer, validar y publicar las entregas del tablero (sin base ni API)."""
 
+import os
 from datetime import date
 
 import pytest
@@ -120,3 +121,13 @@ def test_tipo_medio():
     assert tipo_medio("voz.MP3") == "audio"
     assert tipo_medio("clip.mp4") == "video"
     assert tipo_medio("hoja.svg") == "imagen"
+
+
+def test_el_mismo_dia_manda_la_hora_de_las_imagenes_y_no_el_texto(tmp_path):
+    vieja = entrega(tmp_path, id_="2026-12-02-z-vieja")
+    nueva = entrega(tmp_path, id_="2026-12-02-a-nueva")
+    for carpeta, hora in ((vieja, 1_000), (nueva, 2_000)):
+        for a in svc.leer(carpeta).archivos():
+            os.utime(carpeta / a.archivo, (hora, hora))
+    os.utime(vieja / "entrega.yaml", (9_000, 9_000))  # corregir el texto no la sube
+    assert [e.id for e in svc.leer_todas(tmp_path)[0]] == [nueva.name, vieja.name]
