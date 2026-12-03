@@ -153,6 +153,7 @@ class Bancos(BaseModel):
     fuerza: float = 0.85
     color: Rgb = Field(default_factory=lambda: [150, 156, 162])
     velo: float = 0.12
+    ventana_ancho: int = 280  # de 0 a 1000: lo más ancha que puede ser la ventana
 
 
 class Ubicacion(BaseModel):
@@ -216,6 +217,45 @@ class Luz(BaseModel):
     bancos: Bancos = Field(default_factory=Bancos)
 
 
+class DisenoTitulo(BaseModel):
+    """Spec-850 §2.3: un diseño del texto (fracciones del cuadro; los px, del cuerpo de letra)."""
+
+    nombre: str
+    ancho: Annotated[list[float], Field(min_length=2, max_length=2)]
+    alto: float
+    renglones: Annotated[list[int], Field(min_length=2, max_length=2)]
+    enlaces: float = 1.0  # el tamaño de las palabras de enlace
+    minimo: int
+    maximo: int
+    llenar: bool = False  # se prefiere un bloque que llene el ancho
+
+
+class Titulo(BaseModel):
+    """Spec-850: el texto en la miniatura."""
+
+    disenos: dict[str, DisenoTitulo]
+    colores: dict[str, Rgb]
+    nombres_colores: dict[str, str]
+    por_defecto: str
+    con_halloween: str
+    oscuro: Rgb
+    contorno: float = 0.075
+    margen: int = 40
+    duracion: Annotated[list[int], Field(min_length=2, max_length=2)]
+    tapa_cara: float = 0.005
+    tapa_figura: float = 0.10
+    distancia: float = 0.16
+    lugares: int = 6
+    enlaces: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _colores(self) -> "Titulo":
+        for c in (self.por_defecto, self.con_halloween, *self.nombres_colores):
+            if c not in self.colores:
+                raise ValueError(message("miniatura.arte_color_inexistente", color=c))
+        return self
+
+
 class Arte(BaseModel):
     lienzo: Lienzo = Field(default_factory=Lienzo)
     plantillas: dict[str, Plantilla]
@@ -233,6 +273,7 @@ class Arte(BaseModel):
     # D8: palabras que, si aparecen en un prompt de la IA, se dibujan (la cámara, una luna que no
     # está en el lugar). La clave es la palabra; el valor, las del lugar que la permiten.
     se_dibujan: dict[str, list[str]] = Field(default_factory=dict)
+    titulo: Titulo  # Spec-850
     tonos: dict[str, Tono]
     tono_por_defecto: str
 

@@ -31,6 +31,11 @@ class ThumbnailInput(BaseModel):
     # casilla «Lo dibujé en el lugar donde va»: las 4 opciones respetan sus dos bocetos juntos
     figure_action: str = ""
     en_su_lugar: bool = False
+    # Spec-850: el texto, las palabras en color (su posición; None = la que propone el sistema) y
+    # el color ("" = el que propone el sistema)
+    title_text: str = ""
+    title_accent: list[int] | None = None
+    title_color: str = ""
 
 
 class Part(BaseModel):
@@ -70,6 +75,22 @@ class ThumbnailImage(BaseModel):
     fused: bool = True
 
 
+class TitleImage(BaseModel):
+    """Spec-850: una imagen con texto (una copia de una de las 4)."""
+
+    design: str
+    template: str
+    file: str
+    text: str
+    accent: list[int] = Field(default_factory=list)
+    color: str
+    lines: list[int]
+    px: int
+    x: int
+    y: int
+    place: int = 0  # cuál de los lugares posibles («Probar otro lugar»)
+
+
 class Batch(BaseModel):
     """Una tanda de 4."""
 
@@ -80,6 +101,8 @@ class Batch(BaseModel):
     images: list[ThumbnailImage] = Field(default_factory=list)
     seconds: float = 0.0
     created_at: datetime = Field(default_factory=now_argentina)
+    titles: list[TitleImage] = Field(default_factory=list)  # Spec-850
+    title_tried: str = ""  # el último texto que se intentó poner
     luz: dict[str, dict[str, int]] = Field(default_factory=dict)  # Spec-820: p5/p95/media
 
 

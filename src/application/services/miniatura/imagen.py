@@ -447,6 +447,30 @@ def bancos_de_niebla(tam: tuple[int, int], semilla: int) -> Image.Image:
     return m.filter(ImageFilter.GaussianBlur(4))
 
 
+def contar_figuras(mascara: Image.Image) -> int:
+    """Cuántas figuras grandes separadas hay (tanda 2 del monte: Qwen dibujó dos criaturas)."""
+    m = mascara.convert("L").resize((160, 90)).point(lambda v: 255 if v > 128 else 0)
+    tam = sorted((len(g) for g in _manchas(m)), reverse=True)
+    return sum(t >= tam[0] * 0.25 for t in tam) if tam else 0
+
+
+def ajustar_ventana(im: Image.Image, caja: list[int], arte: Arte) -> list[int]:
+    """La IA a veces marca la ventana con las cortinas y medio cuarto: de una caja ancha queda la
+    franja más clara (de noche, la ventana es lo más claro de ese lado)."""
+    tope = arte.luz.bancos.ventana_ancho
+    if not caja or caja[2] - caja[0] <= tope:
+        return caja
+    g = im.convert("L").filter(ImageFilter.GaussianBlur(8))
+    y0, y1 = (round(caja[k] / 1000 * g.height) for k in (1, 3))
+
+    def claro(x: int) -> float:
+        a, b = (round(v / 1000 * g.width) for v in (x, x + tope))
+        return ImageStat.Stat(g.crop((a, y0, b, max(y0 + 1, y1)))).median[0]
+
+    x = max(range(caja[0], caja[2] - tope + 1, 20), key=claro)
+    return [x, caja[1], x + tope, caja[3]]
+
+
 def niebla_de_ventana(tam: tuple[int, int], caja: list[int] | None, semilla: int) -> Image.Image:
     """Interior: sale de la ventana (`caja`, de 0 a 1000), cae por el alféizar y se pierde en el
     piso. Sin caja, solo una capa tenue al ras del piso (máscara)."""

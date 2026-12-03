@@ -228,3 +228,47 @@ async def test_avisa_si_la_compu_de_las_imagenes_esta_apagada(client):
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["comfy_disponible"] is True
     fake.vram = 0
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["comfy_disponible"] is False
+
+
+async def test_el_texto_se_pone_solo_se_cambia_y_se_mueve(client):  # Spec-850
+    c, _ = client
+    sid = await _story(c)
+    url = f"/api/v1/stories/{sid}/thumbnail"
+    assert (await c.post(f"{url}/titles")).status_code == 422  # sin tanda
+    assert (await c.put(url, json={"title_text": "x" * 61})).status_code == 422
+    for tipo in ("personaje", "escenario"):
+        await c.post(
+            f"{url}/sketches/{tipo}",
+            files={"file": (f"{tipo}.png", _png(figura=tipo == "personaje"), "image/png")},
+        )
+    vista = (
+        await c.put(url, json={"figure_description": "Una sombra.", "title_text": "No abras"})
+    ).json()
+    assert vista["titulo"]["palabras"] == ["No", "abras"] and vista["titulo"]["acento"] == [1]
+
+    resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
+    assert (await _wait_job(c, resp.json()["job_id"]))["status"] == "done"
+    tanda = (await c.get(url)).json()["batches"][-1]
+    assert tanda["titles"] and tanda["title_tried"] == "No abras"
+    d = tanda["titles"][0]["design"]
+    img = await c.get(f"{url}/images/1/titulo_{d}.jpg")
+    assert img.status_code == 200
+    assert Image.open(io.BytesIO(img.content)).size == (1280, 720)
+
+    # otro color y otras palabras: se rehace en el mismo lugar
+    vista = (await c.put(url, json={"title_color": "naranja", "title_accent": [0]})).json()
+    t = vista["batches"][-1]["titles"][0]
+    assert t["color"] == "naranja" and t["accent"] == [0]
+    assert (await c.get(f"{url}/images/1/titulo_{d}.jpg")).content != img.content
+    # ninguna palabra en color también se guarda
+    assert (await c.put(url, json={"title_accent": []})).json()["titulo"]["acento"] == []
+    # otra frase: vuelve la palabra que propone el sistema
+    vista = (await c.put(url, json={"title_text": "No mires atrás"})).json()
+    assert vista["titulo"]["acento"] == [2]
+    vista = (await c.post(f"{url}/titles")).json()
+    assert vista["batches"][-1]["title_tried"] == "No mires atrás"
+    assert (await c.post(f"{url}/titles/{d}/next")).status_code in (200, 404)
+    assert (await c.post(f"{url}/titles/otro/next")).status_code == 404
+    # cambiar el color de la imagen conserva el texto
+    vista = (await c.put(url, json={"color": "byn"})).json()
+    assert vista["batches"][-1]["titles"]

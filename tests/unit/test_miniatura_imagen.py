@@ -446,3 +446,24 @@ def test_el_segundo_ojo_se_encuentra_aunque_la_cabeza_se_haya_movido():  # tanda
     for x in (220, 262):
         ImageDraw.Draw(foto).ellipse((x, 260, x + 6, 266), fill=(220, 30, 25))
     assert len(im_.ojos_rojos(foto, comp, figura, arte())) == 2
+
+
+def test_cuenta_las_figuras_grandes_y_no_las_gotas():  # Spec-860: dos criaturas
+    m = Image.new("L", (1280, 720), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle((100, 100, 400, 700), fill=255)
+    d.rectangle((600, 100, 630, 130), fill=255)  # una gota
+    assert im_.contar_figuras(m) == 1
+    d.rectangle((800, 100, 1100, 700), fill=255)
+    assert im_.contar_figuras(m) == 2
+    assert im_.contar_figuras(Image.new("L", (1280, 720), 0)) == 0
+
+
+def test_una_ventana_demasiado_ancha_se_queda_en_lo_claro():  # Spec-860 D6
+    a = arte()
+    im = _lisa(a, 10)
+    im.paste((90, 90, 90), (100, 0, 400, 500))
+    x0, _, x1, _ = im_.ajustar_ventana(im, [96, 32, 653, 715], a)
+    assert x1 - x0 == a.luz.bancos.ventana_ancho and 60 <= x0 <= 120
+    assert im_.ajustar_ventana(im, [70, 0, 300, 700], a) == [70, 0, 300, 700]
+    assert im_.ajustar_ventana(im, [], a) == []

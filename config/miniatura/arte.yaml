@@ -176,3 +176,38 @@ tonos:
     figura: true
     lugares: [halloween]
 tono_por_defecto: gris_frio
+
+# Spec-850: el texto en la miniatura. Blanco con contorno oscuro y las palabras de acento en color.
+titulo:
+  disenos:
+    grande:
+      nombre: "Letra grande"
+      ancho: [0.36, 0.48]   # del ancho del cuadro
+      alto: 0.72            # como mucho, del alto del cuadro
+      renglones: [2, 4]
+      enlaces: 0.62         # las palabras de enlace, más chicas
+      minimo: 64
+      maximo: 170
+      llenar: true
+    sobrio:
+      nombre: "Sobrio"
+      ancho: [0.24, 0.40]
+      alto: 0.32
+      renglones: [1, 3]
+      minimo: 48
+      maximo: 100
+  colores:
+    naranja: [255, 106, 26]
+    rojo: [226, 32, 24]
+  nombres_colores: { naranja: "Naranja", rojo: "Rojo" }
+  por_defecto: rojo
+  con_halloween: naranja
+  oscuro: [6, 7, 9]
+  contorno: 0.075           # del cuerpo de la letra
+  margen: 40
+  duracion: [200, 100]      # la esquina de la duración de YouTube (ancho, alto)
+  tapa_cara: 0.005          # cuánto del bloque puede caer en la cara o en las luces
+  tapa_figura: 0.10
+  distancia: 0.16           # «Probar otro lugar»: cuánto se aparta un lugar de otro
+  lugares: 6
+  enlaces: [DE, DEL, EL, LA, LAS, LOS, AL, EN, CON, A, "Y", MI, ME, SU, SI, TE, LO, POR, UN, UNA, SE, QUE, PARA]

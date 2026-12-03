@@ -38,6 +38,7 @@ from PIL import Image
 
 from src.application.services.miniatura import imagen as im_
 from src.application.services.miniatura import textos as textos_
+from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arte import CONFIG, Arte, prompt, texto
 from src.application.services.miniatura.arte import arte as cargar_arte
 from src.config import settings
@@ -380,23 +381,27 @@ class Arnes:
         ref = carpeta_tanda / "personaje_ref.png"
         if not ref.exists():
             im_.sobre_gris(figura).save(ref)
-        qwen = await self.comfy.correr(
-            "reimaginar_escena",
-            {
-                "prompt": textos_.de_noche(
-                    fotos[f"reimaginar_{c.reimaginar}"], txt.interior, halloween
-                ),
-                "semilla": semilla,
-            },
-            {"escenario": esc_path, "personaje": ref},
-            carpeta_tanda / f"{clave}_qwen.png",
-        )
-        escena = im_.lienzo(Image.open(qwen), a)
-        escena_png = carpeta_tanda / f"{clave}_escena.png"
-        escena.save(escena_png)
-        m0 = await self.comfy.correr(
-            "recortar", {}, {"imagen": escena_png}, carpeta_tanda / f"{clave}_escena_m.png"
-        )
+        figuras = max(1, im_.contar_figuras(figura.getchannel("A")))
+        for intento in range(2):  # Spec-860: a veces dibuja dos criaturas; se rehace una vez
+            qwen = await self.comfy.correr(
+                "reimaginar_escena",
+                {
+                    "prompt": textos_.de_noche(
+                        fotos[f"reimaginar_{c.reimaginar}"], txt.interior, halloween
+                    ),
+                    "semilla": semilla + 1000 * intento,
+                },
+                {"escenario": esc_path, "personaje": ref},
+                carpeta_tanda / f"{clave}_qwen.png",
+            )
+            escena = im_.lienzo(Image.open(qwen), a)
+            escena_png = carpeta_tanda / f"{clave}_escena.png"
+            escena.save(escena_png)
+            m0 = await self.comfy.correr(
+                "recortar", {}, {"imagen": escena_png}, carpeta_tanda / f"{clave}_escena_m.png"
+            )
+            if im_.contar_figuras(Image.open(m0)) <= figuras:
+                break
         # la criatura «fotografiada», como la pieza del personaje (E11: si no, se ve render)
         sola = Image.composite(
             escena,
@@ -536,6 +541,7 @@ class Arnes:
                 final = im_.devolver_ojos(final, comp, figura_foto, self.arte, color_ojos)
             if i.en_su_lugar:  # Spec-840: la lámpara y lo que inventa la foto no quedan naranjas
                 final = im_.sin_calidos_afuera(final, figura_foto)
+            ventana = im_.ajustar_ventana(control, ventana, self.arte)
             final = im_.poner_niebla(  # Spec-860: al final, para que el color la tome
                 final, figura_foto, semilla + k, self.arte, txt.interior, ventana
             )
@@ -586,4 +592,5 @@ def recolorear(thumb: Thumbnail, carpeta: Path, arte: Arte | None = None) -> Bat
             carpeta / img.file, quality=a.lienzo.calidad_jpg
         )
     batch.color, batch.tone = i.color, tono
+    titulo.redibujar(thumb, carpeta, a)  # Spec-850: el texto vuelve encima
     return batch
