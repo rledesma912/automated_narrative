@@ -197,3 +197,10 @@ def test_la_ventana_es_la_mas_grande_y_no_una_cortina():  # Spec-860 D6
     ]
     assert textos.ventana_de(cosas, a) == [70, 0, 300, 1000]
     assert textos.ventana_de(cosas[:1], a) == []
+
+
+def test_la_noche_no_nombra_cosas_que_se_dibujan():  # Spec-860: Peter salió con casas en el bosque
+    for interior in (True, False):
+        fijo = textos.de_noche("", interior, False).lower()
+        for cosa in ("building", "house", "window", "mansion", "tree", "moon"):
+            assert cosa not in fijo
