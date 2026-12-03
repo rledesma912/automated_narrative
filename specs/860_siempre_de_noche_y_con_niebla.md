@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-03
 **Tipo:** SDD: spike corto de imagen (ComfyUI, modelos locales) y después cambio en «Miniaturas»
-**Estado:** S0 corrida (2026-12-03); falta que el usuario y Yael elijan en el tablero
+**Estado:** IMPLEMENTADA (OK del usuario para prod, 2026-12-03)
 **Rama:** `feat/spec-860-siempre-de-noche` (desde `development`, se crea al pasar a PLAN)
 **Cambia:** Spec-820 (el fondo de niebla blanca y la meta `p95 ≥ 180`) y los prompts de la 820 y la 840.
 **Caso de prueba:** la conejita de Halloween (`15c4ead7-aa0f-4f35-9e1a-31bb007f8524`, dev, tanda 1).

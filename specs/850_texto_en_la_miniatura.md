@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-02
 **Tipo:** SDD: spike de imagen (Python, sin placa de video) y después cambio en «Miniaturas»
-**Estado:** IMPLEMENT (Yael y Lucas aprobaron el S0 en el tablero, 2026-12-03)
+**Estado:** IMPLEMENTADA (OK del usuario para prod, 2026-12-03)
 **Rama:** se crea al pasar a PLAN, después de cerrar la Spec-860
 **Usa:** Spec-790 (miniaturas; spikes C2 y C3; fuente Noto Serif SC ExtraBold), Spec-820 y Spec-840 (las 4 opciones).
 **Cambia:** Spec-790 D22 («el texto lo pone Yael»). Las 4 opciones sin texto siguen igual; se suman 2 con texto.
