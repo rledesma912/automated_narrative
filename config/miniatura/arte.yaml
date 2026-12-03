@@ -52,13 +52,23 @@ modos:
 #   (la despega, D5). tronco: el que tapa a la figura escondida (en `fundido.detras_en`).
 #   control/despegar/mate: después de la foto (niveles, el anillo de niebla, sin reflejos, D7).
 luz:
-  niebla: { gris: 200, fuerza: 0.85 }
+  # Spec-860: siempre de noche. La niebla de base es gris y lo demás queda casi negro.
+  niebla: { gris: 110, fuerza: 0.85, oscuro: 0.30 }
   # tanda 16 (el usuario): el halo, más chico, ceñido al personaje y más transparente
-  halo: { radio: 0.05, difuminado: 0.03, fuerza: 0.45, color: [232, 236, 240] }
+  halo: { radio: 0.05, difuminado: 0.03, fuerza: 0.45, color: [135, 137, 139] }
   profundidad_anillo: 0.04
   tronco: { centro: 0.42, ancho: 0.36, oscuro: [12, 70] }
-  despegar: { anillo: 0.03, difuminado: 0.02, fuerza: 0.4 }
+  despegar: { anillo: 0.03, difuminado: 0.02, fuerza: 0.4, color: [40, 43, 45] }
   mate: { techo: 42, compresion: 0.25 }
+  # Spec-860: la figura clara (una máscara blanca) no va en silueta: con el fondo oscuro se pierde.
+  #   `desde`: el brillo del percentil 75 de la pieza (la coneja 107; las oscuras, 36 y 42).
+  clara: { desde: 75, factor: 0.55 }
+  # Spec-860: el brillo medio (0–255) de la foto, entre `piso` y `techo`. Por encima de `de_dia` se
+  # rehace una vez con otra semilla. Los acentos cálidos no se tocan al oscurecer.
+  noche: { piso: 28, ganancia_max: 2.2, techo: 38, gamma_max: 2.6, de_dia: 70 }
+  # Spec-860 D5 y D6: la niebla que se ve, después de la foto (exterior: bancos bajos; interior:
+  # entra por la ventana). `velo`: cuánta pasa por delante de la figura en un interior.
+  bancos: { fuerza: 0.85, color: [150, 156, 162], velo: 0.12 }
 
 # Spec-840 D18 (solo con la casilla): la IA señala cada cosa del boceto del lugar con una caja de
 # 0 a 1000 y Python dice dónde está con estas palabras.
@@ -73,6 +83,9 @@ ubicacion:
     izquierda_adelante: "in the left foreground"
     centro_adelante: "in the center foreground"
     derecha_adelante: "in the right foreground"
+
+# Spec-860 D6: de las cosas que la IA marca en el boceto, cuáles son una ventana.
+ventana: { palabra: window, excluye: [curtain, painting, picture, frame on, windowsill, plant, lamp] }
 
 # Spec-840 D14 y D15 (solo con la casilla, en color y sin Halloween): los ojos rojos se copian de la
 # foto y las manchas naranjas que la foto inventa en la figura pasan al tono del lugar. Se lee de
@@ -98,6 +111,17 @@ se_dibujan:
   lantern: [farol, linterna, lámpara, lantern]
   sketch: []        # Spec-840 S1: «faithful to the sketch» → lo dibuja como dibujo
   illustration: []
+  # Spec-860: siempre de noche
+  daylight: []
+  daytime: []
+  sunlight: []
+  sunlit: []
+  sunset: []
+  sunrise: []
+  overcast day: []
+  bright sky: []
+  bright fog: []
+  white fog: []
 
 # E3c: la curva de oscuridad del escenario antes de «fotografiarlo».
 # T6.6 (E11i): la foto lleva el boceto de guía (ControlNet a `guia`), así Z-Image puede cambiar
@@ -145,9 +169,45 @@ tonos:
     fuerza: 0.55
     lugares: []
   halloween:
-    nombre: "Halloween (la figura en naranja)"
-    colores: [[18, 6, 2], [160, 72, 30], [255, 214, 170]]
-    fuerza: 0.85
+    nombre: "Halloween (naranja solo en la luz)"
+    # Spec-860 D2: todo gris; el naranja sale de la calabaza y de lo que ella alumbra
+    colores: [[8, 3, 1], [170, 84, 34], [255, 214, 170]]
+    fuerza: 0.8
     figura: true
     lugares: [halloween]
 tono_por_defecto: gris_frio
+
+# Spec-850: el texto en la miniatura. Blanco con contorno oscuro y las palabras de acento en color.
+titulo:
+  disenos:
+    grande:
+      nombre: "Letra grande"
+      ancho: [0.36, 0.48]   # del ancho del cuadro
+      alto: 0.72            # como mucho, del alto del cuadro
+      renglones: [2, 4]
+      enlaces: 0.62         # las palabras de enlace, más chicas
+      minimo: 64
+      maximo: 170
+      llenar: true
+    sobrio:
+      nombre: "Sobrio"
+      ancho: [0.24, 0.40]
+      alto: 0.32
+      renglones: [1, 3]
+      minimo: 48
+      maximo: 100
+  colores:
+    naranja: [255, 106, 26]
+    rojo: [226, 32, 24]
+  nombres_colores: { naranja: "Naranja", rojo: "Rojo" }
+  por_defecto: rojo
+  con_halloween: naranja
+  oscuro: [6, 7, 9]
+  contorno: 0.075           # del cuerpo de la letra
+  margen: 40
+  duracion: [200, 100]      # la esquina de la duración de YouTube (ancho, alto)
+  tapa_cara: 0.005          # cuánto del bloque puede caer en la cara o en las luces
+  tapa_figura: 0.10
+  distancia: 0.16           # «Probar otro lugar»: cuánto se aparta un lugar de otro
+  lugares: 6
+  enlaces: [DE, DEL, EL, LA, LAS, LOS, AL, EN, CON, A, "Y", MI, ME, SU, SI, TE, LO, POR, UN, UNA, SE, QUE, PARA]

@@ -95,3 +95,10 @@ scripts/research/820/**/salidas/
 # Spec-840: salidas de los spikes de la composición de Yael
 scripts/research/840/**/salidas/
 scripts/research/840/salidas/
+
+# Pruebas para mirar (el usuario entra por SSH y no llega a /tmp)
+/tmp/
+
+# Spec-860: salidas del spike de la noche
+scripts/research/860/salidas/
+scripts/research/850/salidas/

@@ -5,9 +5,11 @@ job activo por historia, etapas por el bus y tiempo estimado. Relee la miniatura
 (lo guardado manda) y la guarda con la tanda nueva antes de publicar `done`.
 """
 
+import asyncio
 from uuid import UUID
 
 from src.application.services.job_manager import JobRunner
+from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arnes import Arnes, Etapa, carpeta_de
 from src.application.services.streaming_service import stage_event
 from src.config import settings
@@ -54,6 +56,8 @@ def thumbnail_runner(story_id: UUID) -> JobRunner:
                     yield stage_event(paso.stage, paso.beat, paso.total)
                 elif isinstance(paso, Batch):
                     thumb.batches.append(paso)
+            if thumb.input.title_text.strip():  # Spec-850: el texto cargado se pone solo
+                await asyncio.to_thread(titulo.poner, thumb, carpeta_de(str(story_id)))
             await repo.save(thumb)
             yield StreamEvent(event=StreamEventType.DONE, data={"story_id": str(story_id)})
 

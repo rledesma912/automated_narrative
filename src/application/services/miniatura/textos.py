@@ -33,6 +33,7 @@ class _Salida(BaseModel):
     relacion: str
     accion: str  # Spec-840: lo que hace, en inglés y en positivo
     a_medio_ver: Literal["no", "poco", "mucho"]
+    interior: bool = False  # Spec-860
 
 
 class _Cosa(BaseModel):
@@ -54,9 +55,28 @@ def posicion(caja: list[int], arte: Arte) -> str:
     return u.nombres[f"{lado}_adelante" if y1 >= u.adelante else lado]
 
 
-async def ubicar(llm: LLMProvider, i: ThumbnailInput, boceto: Path, arte: Arte) -> str:
+def ventana_de(cosas: list[_Cosa], arte: Arte) -> list[int]:
+    """Spec-860 D6: la caja de la ventana más grande (vacía si no hay)."""
+
+    def area(c: list[int]) -> int:
+        return max(0, c[2] - c[0]) * max(0, c[3] - c[1])
+
+    cajas = [
+        [min(1000, max(0, v)) for v in c.caja]
+        for c in cosas
+        if arte.ventana.palabra in c.cosa.lower()
+        and not any(x in c.cosa.lower() for x in arte.ventana.excluye)
+    ]
+    mejor = max(cajas, key=area, default=[])
+    return mejor if mejor and area(mejor) else []
+
+
+async def ubicar(
+    llm: LLMProvider, i: ThumbnailInput, boceto: Path, arte: Arte
+) -> tuple[str, list[int]]:
     """D18: la IA local señala cada cosa en el boceto y Python dice dónde está: sola ponía a la
-    izquierda lo que estaba a la derecha. Vacío si no se pudo."""
+    izquierda lo que estaba a la derecha. Vacío si no se pudo. Con la lista va la caja de la
+    ventana (Spec-860)."""
     try:
         r, _ = await generate_structured(
             llm,
@@ -67,9 +87,10 @@ async def ubicar(llm: LLMProvider, i: ThumbnailInput, boceto: Path, arte: Arte) 
             images=[boceto_para_la_ia(boceto)],
         )
     except LLMStructuredOutputError:
-        return ""
+        return "", []
     cosas = [c for c in r.cosas if len(c.caja) == 4 and c.cosa.strip()]
-    return "\n".join(f"- {c.cosa.strip()}: {posicion(c.caja, arte)}" for c in cosas)
+    lista = "\n".join(f"- {c.cosa.strip()}: {posicion(c.caja, arte)}" for c in cosas)
+    return lista, ventana_de(cosas, arte)
 
 
 def _medido(lista: str) -> str:
@@ -134,6 +155,7 @@ async def separar(
     input_hash: str,
     bocetos: list[Path] | None = None,
     medido: str = "",
+    ventana: list[int] | None = None,
 ) -> ImageTexts:
     r, _ = await generate_structured(
         llm,
@@ -150,6 +172,8 @@ async def separar(
         accion=" ".join(r.accion.split()),
         a_medio_ver=r.a_medio_ver,
         medido=medido,
+        interior=r.interior,
+        ventana=ventana or [],
         input_hash=input_hash,
     )
 
@@ -188,6 +212,14 @@ def foto_fija(t: ImageTexts, detras: bool) -> str:
     """El prompt de siempre (sin IA o si la IA nombra lo que se dibuja)."""
     base = texto("una_foto", personaje=t.personaje, escenario=t.escenario)
     return f"{base} {texto('detras')}" if detras else base
+
+
+def de_noche(prompt_: str, interior: bool, halloween: bool) -> str:
+    """Spec-860: lo que el código suma a cada prompt de foto o de escena. No depende de la IA."""
+    partes = [texto("noche"), prompt_, texto("noche_interior" if interior else "noche_exterior")]
+    if halloween:
+        partes.append(texto("noche_halloween"))
+    return " ".join(partes)
 
 
 def se_dibujan(prompt_: str, lugar: str, arte: Arte) -> list[str]:
