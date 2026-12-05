@@ -247,7 +247,7 @@ Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio),
 - **Calma** (cuerpo quieto, boca chica) con el sampler de antes (`euler`): bien en primer plano, pero en el plano medio **la boca no se mueve nada**.
 - **Elegido: el nivel intermedio** (usuario, 2026-12-05): cuerpo quieto y calmo, la boca «se abre a medias y se cierra en cada palabra», `euler`. Los prompts dicen lo que hace, en positivo (el «does not nod» se lee como «nod»).
 - **El plano de costado es el que falla:** con la semilla 7 se acercó y salió borroso (12-03); con «calma» terminó de espaldas. Con «gira la cara hacia la cámara mientras habla» empieza de costado y termina de frente.
-- **El cuello:** la imagen de partida deja un hueco oscuro entre la calabaza y la camisa abierta; cuando la cabeza se mueve, LTX lo rellena con un cuello humano. Moverse menos ayuda; arreglarlo es retocar la imagen (subir el cuello de la capa). **Por ahora queda la imagen actual.**
+- **El cuello:** la imagen de partida deja un hueco oscuro entre la calabaza y la camisa abierta; cuando la cabeza se mueve, LTX lo rellena con un cuello humano. Moverse menos ayuda; arreglarlo sería retocar la imagen (subir el cuello de la capa), **descartado por ahora** (D11).
 - **Tiempos:** ~100–270 s por toma con `euler` (la primera de la tanda carga el modelo); pico 11,5 GB de 12.
 
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
@@ -255,7 +255,7 @@ Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio),
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
 9. **Lucas ve cada toma y la rehace** (§5.2): «Otra toma», «Más boca / Menos boca», «Me quedo con esta».
 10. **La voz en su propia pista** del FCPXML, las tomas sin audio (§5.1). A probar en el DaVinci de Lucas antes de B5.
-11. **El cuello:** se planifica retocar la figura (el cuello de la capa más alto, con Qwen-Edit, local) y verla en imagen fija con Yael antes de gastar GPU en video. Por ahora, la imagen actual.
+11. **El cuello: descartado por ahora** (usuario, 2026-12-05). Queda la imagen actual; moverse menos (D8) es lo que lo disimula.
 
 12. **El plano de costado, solo con «gira hacia la cámara»** (usuario, 2026-12-05): en las tomas habladas de costado, el prompt dice que gira la cara hacia la cámara mientras habla (sin eso falló en 2 de 3 intentos).
 
