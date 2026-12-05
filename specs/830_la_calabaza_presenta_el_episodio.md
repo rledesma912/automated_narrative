@@ -250,6 +250,12 @@ Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio),
 - **El cuello:** la imagen de partida deja un hueco oscuro entre la calabaza y la camisa abierta; cuando la cabeza se mueve, LTX lo rellena con un cuello humano. Moverse menos ayuda; arreglarlo sería retocar la imagen (subir el cuello de la capa), **descartado por ahora** (D11).
 - **Tiempos:** ~100–270 s por toma con `euler` (la primera de la tanda carga el modelo); pico 11,5 GB de 12.
 
+### S2 plan, borrador y DaVinci (2026-12-03 a 05) — EN CURSO
+- **DaVinci abre nuestro FCPXML** (12-03, DaVinci 21.2.1 gratis en Linux, DNxHR + PCM): se ven y se escuchan las 5 tomas. Escritor propio (FCPXML 1.9, ~40 líneas), sin OpenTimelineIO.
+- **Para Lucas (12-05, `s2b_para_lucas.py`):** 1920 × 1080 a 24, la voz `calabaza-grave` **en su propia pista** y las tomas sin audio (D10), tomas en H.264 (Windows lee H.264; en Linux harían falta DNxHR). Zip de 38,5 MB, en el tablero (`2026-12-05-calabaza-intro-para-davinci`, Spec-795 §12). **Espera que Lucas lo abra.**
+- **Máquina de escribir y glitch con Python (12-05, `s2c_titulos.py`):** sí alcanza, sin Blender y sin GPU (24 s en total). La cortina: la cripta con un acercamiento lento, «La Calabaza de la Cripta presenta» y el título letra por letra con cursor y ritmo irregular; también sale **con transparencia** (MOV con PNG) para la pista de títulos. El glitch: ~0,4 s con colores separados, franjas corridas y líneas violetas, con el pico en el medio. El borrador entero (cortina → glitch → intro) en el tablero (`2026-12-05-calabaza-titulo-y-glitch`). Falta: que los chicos digan si es su estilo, la fuente de verdad y los FX (el banco está vacío).
+- **Falta de S2:** el plan con sus reglas (hoy, una toma por oración) y el borrador con fotos antes de la GPU.
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
