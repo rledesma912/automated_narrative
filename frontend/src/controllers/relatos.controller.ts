@@ -153,7 +153,7 @@ export const videoPage = async (req: Request, res: Response) => {
       actos,
       lectura: await getReadingSettings(actos.length, relato.structure), // Spec-650/750: según el largo del relato
       title: `Para el video: «${story.title || "Sin título"}»`,
-      activePage: "gallery",
+      activePage: "video", // Spec-870: el menú marca «Para el video»
     });
   } catch (error) {
     console.error(`Error al abrir el paquete de ${narrativeId}:`, error);

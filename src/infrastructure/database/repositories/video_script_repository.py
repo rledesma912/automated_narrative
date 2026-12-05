@@ -34,6 +34,20 @@ class SQLVideoScriptRepository:
             rows = await cursor.fetchall()
         return {row["story_id"]: row["narrative_id"] for row in rows}  # gana la última
 
+    async def versiones_con_relato(self) -> list[dict]:
+        """Spec-870: cada versión del relato con su historia y si tiene paquete (una consulta)."""
+        async with connection() as conn:
+            cursor = await conn.execute(
+                """SELECT n.story_template_id AS story_id, s.title AS title,
+                       s.structure AS structure, n.id AS narrative_id,
+                       n.created_at AS created_at, v.id IS NOT NULL AS con_guion
+                FROM generated_narrative n
+                JOIN story s ON s.id = n.story_template_id
+                LEFT JOIN video_script v ON v.narrative_id = n.id"""
+            )
+            rows = await cursor.fetchall()
+        return [{**dict(row), "con_guion": bool(row["con_guion"])} for row in rows]
+
     async def save(self, script: VideoScript) -> VideoScript:
         """Guarda el paquete; si la variante ya tenía uno, lo reemplaza."""
         script.updated_at = now_argentina()
