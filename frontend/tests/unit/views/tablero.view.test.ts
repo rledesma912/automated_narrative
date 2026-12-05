@@ -90,6 +90,28 @@ describe("tablero: una entrega", () => {
   });
 });
 
+describe("tablero: un zip para bajar", () => {
+  it("en la entrega, un botón «Descargar» con cuánto pesa, sin vista previa", async () => {
+    const html = await ejs.renderFile(path.join(process.cwd(), "src/views/tablero/_archivo.ejs"), {
+      entrega: "e1",
+      a: archivo("para_davinci.zip", { tipo_medio: "descarga", mb: 38.5 }),
+    });
+    expect(html).toContain('download="para_davinci.zip"');
+    expect(html).toContain("Descargar para_davinci.zip (38,5 MB)");
+    expect(html).not.toContain("<video");
+    expect(html).not.toContain("<img");
+  });
+
+  it("en la lista, el ícono de archivo", async () => {
+    const html = await ejs.renderFile(vista("index"), {
+      entregas: [{ id: "e", titulo: "T", proyecto: "calabaza", proyecto_nombre: "C", fecha: "2026-12-05",
+        archivos: [archivo("x.zip", { tipo_medio: "descarga" })], total_archivos: 1, opiniones: 0 }],
+      proyectos: [], proyecto: "",
+    });
+    expect(html).toContain("file-archive");
+  });
+});
+
 describe("tablero: el menú", () => {
   const sidebar = path.join(process.cwd(), "src/views/partials/sidebar.ejs");
   const menu = (tablero?: boolean) => ejs.renderFile(sidebar, { activePage: "home", tablero });

@@ -12,6 +12,12 @@ const fechaHora = (s) => { const [f, h] = s.split('T'); return `${f.split('-').r
     <button type="button" class="block w-full cursor-zoom-in" data-visor-item data-src="<%= a.url %>" data-leyenda="<%= a.leyenda %>" aria-label="Ver grande<%= a.leyenda ? `: ${a.leyenda}` : '' %>">
       <img src="<%= a.url %>" alt="<%= a.leyenda %>" loading="lazy" class="w-full h-auto max-h-[28rem] object-contain bg-forge-bg rounded-sm">
     </button>
+  <% } else if (a.tipo_medio === 'descarga') { %>
+    <%/* Un .zip (el proyecto para DaVinci): no se ve, se baja. */%>
+    <a href="<%= a.url %>" download="<%= a.archivo %>" class="btn-forge self-start" data-descargar="<%= a.archivo %>">
+      <i data-lucide="download" class="w-4 h-4"></i>
+      Descargar <%= a.archivo %><% if (a.mb != null) { %> (<%= String(a.mb).replace('.', ',') %> MB)<% } %>
+    </a>
   <% } else if (a.tipo_medio === 'audio') { %>
     <audio controls preload="metadata" src="<%= a.url %>" class="w-full"></audio>
   <% } else { %>

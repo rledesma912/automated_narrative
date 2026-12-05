@@ -258,3 +258,11 @@ Pedido del usuario: «permití un contador de likes; cualquiera puede poner like
 - **Datos:** columna `navegador` en `tablero_opinion` (`''` en las de antes, que cuentan pero no son de nadie), sumada con `ALTER` en `init_db()` si falta, e índice único parcial `(entrega, archivo, navegador)` para los votos. El id no sale por la API: `GET …/entregas/{id}?navegador=` devuelve `mi_voto` por archivo.
 - **API:** `POST …/opiniones` con `me_gusta|no_va` pide `navegador` (422 si falta) y responde 200 `{mi_voto}`; las notas siguen con 201.
 - **Sin las miniaturas** (usuario, 2026-11-26: «no quiero opiniones para las miniaturas, ya no hace falta»): la entrega de Peter salió del tablero (movida a `data/<env>/tablero_retirado/`, no borrada).
+
+## 12. Evolutivo: un .zip para bajar (2026-12-05)
+
+Pedido del usuario: que Lucas baje el proyecto para DaVinci del intro de la Calabaza (Spec-830, S2b) desde el tablero, con un link.
+- `zip` en `extensiones`; `tipo_medio` = `descarga`: en la entrega, un botón «Descargar <archivo> (N MB)» en vez de la vista previa; en la lista, el ícono de archivo. Se opina igual que sobre cualquier archivo.
+- Tope propio, `tope_mb_descarga` (200 MB; el de las imágenes y videos sigue en 20).
+- Se sirve con `Content-Disposition: attachment` (el navegador lo baja, no lo abre).
+- Primera entrega: `2026-12-05-calabaza-intro-para-davinci`.
