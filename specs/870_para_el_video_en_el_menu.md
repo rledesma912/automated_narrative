@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-05
 **Tipo:** SDD: cambio de navegación en el sitio (frontend + un endpoint de lectura), sin IA nueva
-**Estado:** TASKS (OK del plan 2026-12-05; espera OK para IMPLEMENT)
+**Estado:** IMPLEMENTADA en dev (2026-12-05; sin deploy)
 **Rama:** `feat/spec-870-para-el-video-en-el-menu` (desde `development`, 2026-12-05)
 **Usa:** Spec-610 (el paquete para el video: guion, la calabaza, mapa; job `video_script`; estados `al_dia` / `cambio_el_texto` / `cambiaron_parrafos`), Spec-790 (la sección «Miniaturas», el modelo a copiar), Spec-740 / 750 (largo con la IA apagada), Spec-660 (confirmar donde se toca el botón).
 **Cambia:** Spec-830 §5 («Sin pasos ni pantallas nuevas»): el intro y el outro siguen viviendo en «Para el video» → «La calabaza», pero se llega también desde esta entrada del menú.
@@ -187,28 +187,33 @@ Cuatro checkpoints. Cada uno cierra con sus tests en verde y `make dev-status` (
 Cada tarea: primero el test que falla, después el código. Un commit por checkpoint.
 
 ### C1. El Core
-- [ ] **T1.1** Tests de la función pura `elegir(filas)` (`tests/unit/test_video_historias.py`): sin relato no sale; una versión sin guion → esa, `con_guion` false; la vieja con guion y una nueva sin guion → la vieja + `nueva_sin_guion_id` de la nueva; la nueva con guion y una vieja sin guion → la nueva, sin `nueva_sin_guion_id`; orden por la versión más nueva.
-- [ ] **T1.2** `src/application/services/video/historias.py`: `elegir()` (dataclass de salida, sin I/O).
-- [ ] **T1.3** `SQLVideoScriptRepository.historias_con_relato()`: `generated_narrative` + `story` + `LEFT JOIN video_script` (id, story_id, title, structure, created_at, con_guion).
-- [ ] **T1.4** Test de integración (`tests/integration/test_video_historias_api.py`): DB con 4 historias (sin relato; sin guion; guion al día; guion con párrafos cambiados) + una con versión nueva sin guion + un largo apagado (`settings.structure_enabled` parcheado) → el JSON de §2.5.
-- [ ] **T1.5** `GET /video/historias` en `video_router.py`: repo → `elegir` → `state()` de los paquetes elegidos → `ia_de(structure)`.
-- [ ] **T1.6** `make test` y `make lint` en verde; `curl` a dev.
+- [x] **T1.1** Tests de la función pura `elegir(filas)` (`tests/unit/test_video_historias.py`): sin relato no sale; una versión sin guion → esa, `con_guion` false; la vieja con guion y una nueva sin guion → la vieja + `nueva_sin_guion_id` de la nueva; la nueva con guion y una vieja sin guion → la nueva, sin `nueva_sin_guion_id`; orden por la versión más nueva.
+- [x] **T1.2** `src/application/services/video/historias.py`: `elegir()` (dataclass de salida, sin I/O).
+- [x] **T1.3** `SQLVideoScriptRepository.historias_con_relato()`: `generated_narrative` + `story` + `LEFT JOIN video_script` (id, story_id, title, structure, created_at, con_guion).
+- [x] **T1.4** Test de integración (`tests/integration/test_video_historias_api.py`): DB con 4 historias (sin relato; sin guion; guion al día; guion con párrafos cambiados) + una con versión nueva sin guion + un largo apagado (`settings.structure_enabled` parcheado) → el JSON de §2.5.
+- [x] **T1.5** `GET /video/historias` en `video_router.py`: repo → `elegir` → `state()` de los paquetes elegidos → `ia_de(structure)`.
+- [x] **T1.6** `make test` y `make lint` en verde; `curl` a dev.
 
 ### C2. La página y el menú
-- [ ] **T2.1** Tests de la vista (`frontend/tests/unit/views/video-index.view.test.ts`): chips «Sin guion» / «Con guion» / «El relato cambió» con su destino; la pista y el botón de la versión nueva; la nota sin relatos; con el largo apagado `data-ia-apagada disabled`; los chips como lista.
-- [ ] **T2.2** Test del menú: «Para el video» antes de «Miniaturas», marcado con `activePage: "video"`.
-- [ ] **T2.3** `video.controller.ts` (`videoIndexPage`), la ruta `GET /video` con `loadEstimates`, `views/video/index.ejs`.
-- [ ] **T2.4** La entrada en `sidebar.ejs`; `videoPage` con `activePage: "video"`.
-- [ ] **T2.5** `npm test` en verde (con `sin-jerga`, `gramatica-visual`, `no-hardcoded-colors`).
+- [x] **T2.1** Tests de la vista (`frontend/tests/unit/views/video-index.view.test.ts`): chips «Sin guion» / «Con guion» / «El relato cambió» con su destino; la pista y el botón de la versión nueva; la nota sin relatos; con el largo apagado `data-ia-apagada disabled`; los chips como lista.
+- [x] **T2.2** Test del menú: «Para el video» antes de «Miniaturas», marcado con `activePage: "video"`.
+- [x] **T2.3** `video.controller.ts` (`videoIndexPage`), la ruta `GET /video` con `loadEstimates`, `views/video/index.ejs`.
+- [x] **T2.4** La entrada en `sidebar.ejs`; `videoPage` con `activePage: "video"`.
+- [x] **T2.5** `npm test` en verde (con `sin-jerga`, `gramatica-visual`, `no-hardcoded-colors`).
 
 ### C3. El botón compartido
-- [ ] **T3.1** Tests de `armar-guion.js` (`frontend/tests/unit/armar-guion.test.ts`, con `ForgeConfirm`, `fetch` y `ForgeIaModal` de mentira): el pedido correcto; cancelar no pide nada; 409 y otro error muestran su mensaje; al terminar va a la página del video.
-- [ ] **T3.2** `public/js/armar-guion.js` (UMD, listener delegado con flag); sacar `armarGuion` y su rama del listener de `relatos.js`.
-- [ ] **T3.3** Cargar el script en `relatos.ejs` y `video/index.ejs`; `data-generation-trigger` en el botón de la tarjeta.
-- [ ] **T3.4** `npm test` en verde (`relatos.view`, `largo-apagado.view`).
+- [x] **T3.1** Tests de `armar-guion.js` (`frontend/tests/unit/armar-guion.test.ts`, con `ForgeConfirm`, `fetch` y `ForgeIaModal` de mentira): el pedido correcto; cancelar no pide nada; 409 y otro error muestran su mensaje; al terminar va a la página del video.
+- [x] **T3.2** `public/js/armar-guion.js` (UMD, listener delegado con flag); sacar `armarGuion` y su rama del listener de `relatos.js`.
+- [x] **T3.3** Cargar el script en `relatos.ejs` y `video/index.ejs`; `data-generation-trigger` en el botón de la tarjeta.
+- [x] **T3.4** `npm test` en verde (`relatos.view`, `largo-apagado.view`).
 
 ### C4. E2E y cierre
-- [ ] **T4.1** `frontend/tests/e2e/video-menu.spec.ts`: menú → tarjeta sin guion → armar (mock) → la página del video; tarjeta con guion → la página del video; el menú marcado.
-- [ ] **T4.2** Correr `video-menu`, `paquete-video`, `relatos`, `largo-apagado` en Firefox.
-- [ ] **T4.3** CLAUDE.md («Del relato al video», `video_router`) y el estado de la spec.
-- [ ] **T4.4** `make test`, `npm test`, `make dev-status`; al usuario la URL y qué mirar.
+- [x] **T4.1** `frontend/tests/e2e/video-menu.spec.ts`: menú → tarjeta sin guion → armar (mock) → la página del video; tarjeta con guion → la página del video; el menú marcado.
+- [x] **T4.2** Correr `video-menu`, `paquete-video`, `relatos`, `largo-apagado` en Firefox.
+- [x] **T4.3** CLAUDE.md («Del relato al video», `video_router`) y el estado de la spec.
+- [x] **T4.4** `make test`, `npm test`, `make dev-status`; al usuario la URL y qué mirar.
+
+### Notas de la implementación
+
+- `GET /video/historias` suma `trabajando` (jobs activos con una consulta, `list_active`): la tarjeta dice «La IA está trabajando» y apaga el botón. El botón no lleva `data-generation-trigger` (el guard lo bloquearía al tocarlo, antes de la confirmación).
+- `armar-guion.js` se carga en el layout (una vez por pestaña, como `escribir-relato.js`) y no en cada página.
