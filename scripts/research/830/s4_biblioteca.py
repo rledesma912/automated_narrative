@@ -137,7 +137,7 @@ def ojos(base: Path, cabeza: tuple[float, float, float, float]) -> None:
     x0, y0, x1, y1 = (v * k for v in cabeza)
     caja = Image.new("L", im.size, 0)
     caja.paste(255, (int(x0 + (x1 - x0) * 0.08), int(y0 + (y1 - y0) * 0.22), int(x1 - (x1 - x0) * 0.08), int(y0 + (y1 - y0) * 0.62)))
-    brillo = ImageChops.multiply(A.violeta(im), caja).filter(ImageFilter.MaxFilter(5))
+    brillo = ImageChops.multiply(A.violeta(im), caja).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
     halo = brillo.filter(ImageFilter.GaussianBlur(28))
     I = np.asarray(im, dtype=np.float32)
     B = np.asarray(brillo, dtype=np.float32)[..., None] / 255
@@ -145,14 +145,17 @@ def ojos(base: Path, cabeza: tuple[float, float, float, float]) -> None:
     viol = np.array([200, 110, 255], dtype=np.float32)
 
     def cuadro(ojo: float, cara: float) -> Image.Image:
-        f = I * cara * 0.55 + I * B * ojo + viol * Hl * ojo * 0.9
+        """Los ojos son los de la imagen (sus propios píxeles, nada encima): primero se ven solos y
+        después aparece el resto; con la cara entera el cuadro es la imagen tal cual. Un halo
+        apenas mientras titilan, que se va a cero cuando aparece la cara."""
+        f = I * np.maximum(cara, B * ojo) + viol * Hl * ojo * 0.35 * (1 - cara)
         return Image.fromarray(np.clip(f, 0, 255).astype(np.uint8))
 
     rnd = np.random.default_rng(5)
     enc = [(0.0, 0.0)] * 12  # medio segundo de negro
     enc += [(v, 0.0) for v in (0.3, 0.0, 0.0, 0.6, 0.1, 0.0, 0.9, 0.4)]  # titila
     enc += [(1.0, min(1.0, k / 30)) for k in range(36)]  # prende y la cara aparece
-    enc += [(1.0 + 0.05 * rnd.standard_normal(), 1.0) for _ in range(12)]
+    enc += [(1.0, 1.0)] * 12  # la imagen tal cual
     apa = [(1.0, 1.0)] * 12
     apa += [(1 - k / 18, max(0.0, 1 - k / 12)) for k in range(18)]
     apa += [(v, 0.0) for v in (0.3, 0.0, 0.15, 0.0)] + [(0.0, 0.0)] * 12
@@ -209,7 +212,8 @@ async def main(etapas: list[str]) -> None:
         t0 = time.time()
         if e == "ojos":
             p = OUT / "poses" / f"senala_s{SEMILLAS[0]}"
-            ojos(p.with_suffix(".png"), cabeza_en_cuadro(Path(f"{p}_crudo.png"), "cerca"))
+            elegida = OUT / "elegidas" / "senala.png"  # con la cripta elegida (s4_eleccion.yaml)
+            ojos(elegida if elegida.exists() else p.with_suffix(".png"), cabeza_en_cuadro(Path(f"{p}_crudo.png"), "cerca"))
         else:
             await c.liberar()
             await {"poses": poses, "escucha": escucha, "detalles": detalles}[e](c)
