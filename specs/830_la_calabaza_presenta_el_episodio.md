@@ -278,6 +278,9 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 - **El armado (sin GPU):** ~1 min cada uno. FCPXML con las A en V1, **las B en V2 con `enabled="0"`** encima de su A (falta saber si DaVinci respeta el apagado), la voz conectada en su pista y, en el intro, el título con transparencia aparte. Zips de 63 y 76 MB, en el tablero (`2026-12-05-calabaza-punta-a-punta`).
 - Visto en los cuadros: en un primer plano LTX se acerca mucho a la cara. Lo demás, de una pieza (misma cripta, misma ropa).
 
+- **No gustó (usuario, 2026-12-05):** en varios cortes la boca no se mueve; el costado no tiene sentido; en el intro pasa mucho tiempo, quieto, hasta que habla; el primerísimo primer plano no queda bien. Reglas nuevas D16–D19 (§12).
+- **Medido (`s3b_medir_boca.py`, sin GPU; la caja de la cabeza desde la pose sobre gris):** de 40 tomas, **solo 15 tienen la boca que sigue a la voz** (correlación ≥ 0,15); en **5 de los 8 tramos del intro ninguna de las dos** pasa. «Secreto» y «Pensativo» (el micrófono delante de la boca) fallan más. Dos semillas no alcanzan: hace falta medir cada toma y rehacer la que no pasa.
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
@@ -290,3 +293,7 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 13. **Dos tomas por tramo y las elige Lucas** (usuario, 2026-12-05): «Armar el video» genera dos por cada tramo hablado (semillas distintas); en §5.2 Lucas ve las dos y elige con «Me quedo con esta». El chequeo sin IA solo las marca. «Otra toma» y «Más / Menos boca» siguen para cuando ninguna de las dos sirve. El doble de GPU: el intro (~5 tomas) pasa de ~10 a ~20 min.
 14. **El proyecto de Lucas: 1920 × 1080 a 24 cuadros, DaVinci Resolve la última versión** (la baja el 2026-12-05; la que probamos en S2 es la 21.2.1). El MP4 y el FCPXML salen así (§5.1). LTX genera a 24 cuadros, así que no hay que convertir.
 15. **La voz es `calabaza-grave`, de `audiogen` producción** (API prd :8020). Los spikes usaron `calabaza` (dev :8050): los tiempos y las tomas de las pruebas no se reusan.
+16. **Sin plano de costado** (usuario, 2026-12-05, tras S3): no tenía sentido. Reemplaza a D12; la pose «De costado» sale de la biblioteca. Los planos son medio y primer plano.
+17. **El intro arranca con el texto y enseguida habla** (usuario, 2026-12-05): la cortina con el título → el glitch → la Calabaza ya hablando. Sin los ojos que se encienden al principio ni tiempo quieto antes de la primera palabra (en S3 pasaban ~7 s).
+18. **Sin primerísimo primer plano** (usuario, 2026-12-05): la toma que se acerca hasta la cara no va; la cámara queda a la misma distancia. Se mide y una toma que se acerca no pasa.
+19. **Cada toma se mide y la que no mueve la boca con la voz se rehace sola** (S3: solo 15 de 40 pasaban): el chequeo deja de solo marcar (corrige D13 y el principio 5). Si con eso no mejora, el plan B es guiar el movimiento con un muñeco en Blender (pendiente de la prueba, §3.1).
