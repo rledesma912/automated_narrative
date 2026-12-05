@@ -168,6 +168,12 @@ def ojos(base: Path, cabeza: tuple[float, float, float, float]) -> None:
     escribir([cuadro(o, c) for o, c in apa], OUT / "ojos_se_apagan.mp4")
 
 
+def entrada_ltx(clave: str) -> Path:
+    """La pose elegida con la cripta elegida (s4_eleccion.yaml), o la primera semilla."""
+    elegida = OUT / "elegidas" / f"{clave}_ltx.png"
+    return elegida if elegida.exists() else OUT / "poses" / f"{clave}_s{SEMILLAS[0]}_ltx.png"
+
+
 # ── escucha ──────────────────────────────────────────────────────────────────
 async def escucha(c) -> None:
     sil = OUT / "silencio.wav"
@@ -178,7 +184,7 @@ async def escucha(c) -> None:
             extra = " Seen from the side, his face turned toward the camera." if clave == "costado" else ""
             r = await c.clip("ltx", {"prompt": ESCUCHA + extra, "segundos": 4.0, "ancho_1": 416, "alto_1": 224,
                                      "cuadros": V2.cuadros_ltx(4.0), "semilla": 11, "prefijo": f"spec830/s4_escucha_{clave}"},
-                             {"imagen": OUT / "poses" / f"{clave}_s{SEMILLAS[0]}_ltx.png", "audio": sil}, crudo)
+                             {"imagen": entrada_ltx(clave), "audio": sil}, crudo)
             print("escucha", clave, r, flush=True)
         # loop ida y vuelta: 8 s que se pueden repetir sin salto
         ff("-i", crudo, "-an", "-filter_complex",
