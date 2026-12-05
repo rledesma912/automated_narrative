@@ -281,6 +281,12 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 - **No gustó (usuario, 2026-12-05):** en varios cortes la boca no se mueve; el costado no tiene sentido; en el intro pasa mucho tiempo, quieto, hasta que habla; el primerísimo primer plano no queda bien. Reglas nuevas D16–D19 (§12).
 - **Medido (`s3b_medir_boca.py`, sin GPU; la caja de la cabeza desde la pose sobre gris):** de 40 tomas, **solo 15 tienen la boca que sigue a la voz** (correlación ≥ 0,15); en **5 de los 8 tramos del intro ninguna de las dos** pasa. «Secreto» y «Pensativo» (el micrófono delante de la boca) fallan más. Dos semillas no alcanzan: hace falta medir cada toma y rehacer la que no pasa.
 
+### S3 v2, con D16–D19 (2026-12-05, `s3v2_reglas.py`) — ESPERA LA OPINIÓN DE LA FAMILIA
+- Sin costado (pasa a primer plano), sin «Secreto» ni «Pensativo»; los primeros planos salen de las poses de plano medio compuestas más cerca (sin GPU), 5 poses en ronda. Prompt: «The camera stays at the same distance the whole time.»
+- **El intro:** el título (0,6 s para leerlo después de la última letra) → el glitch → la Calabaza hablando a los **3,1 s** (S3: ~10 s).
+- **Medición por toma** (`s3b_medir_boca.medir` + `escala`, la cabeza que crece: > 1,25 no pasa; en la práctica marca también cuando se corre de lugar, que tampoco va). Hasta 4 semillas (11, 23, 37, 53) hasta tener 2 que pasan; A = la mejor. Si ninguna pasa, primero las que no se corren ni se acercan.
+- **Resultado:** 69 tomas, **93 min de GPU**; **17 de 20 tramos** con una toma que pasa (S3: 9). Sin ninguna: intro 2 (la más larga, 5,8 s), intro 3 y outro 11. Tablero `2026-12-05-calabaza-punta-a-punta-v2`.
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
