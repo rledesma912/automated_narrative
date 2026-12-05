@@ -287,6 +287,13 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 - **Medición por toma** (`s3b_medir_boca.medir` + `escala`, la cabeza que crece: > 1,25 no pasa; en la práctica marca también cuando se corre de lugar, que tampoco va). Hasta 4 semillas (11, 23, 37, 53) hasta tener 2 que pasan; A = la mejor. Si ninguna pasa, primero las que no se corren ni se acercan.
 - **Resultado:** 69 tomas, **93 min de GPU**; **17 de 20 tramos** con una toma que pasa (S3: 9). Sin ninguna: intro 2 (la más larga, 5,8 s), intro 3 y outro 11. Tablero `2026-12-05-calabaza-punta-a-punta-v2`.
 
+- **«Muchas tomas sin que mueva la boca» (usuario, después de S3 v2):** la medición daba «pasa» en tomas donde no se ve hablar: mide movimiento en la zona de la boca, que también viene de la cabeza, la mano y el micrófono. No sirve para elegir sola.
+
+### S3c la compuerta del audio (2026-12-05, `s3c_compuerta.py`)
+- `AudioTimestepOverride` reescrito (20 líneas, MIT, crédito a Mickmumpitz) en `comfyUI/custom_nodes/narrative_audio_gate/`, sin el paquete (traía `ultralytics` y descargas). Receta `810/workflows/ltx_boca` (nodo 39 entre la LoRA y los guías, `escala_audio` 0,93). Confirmado en `comfy/model_base.process_timestep`: con la máscara del audio en 0, `a_timestep` = 0.
+- 5 tramos con la misma semilla que la A de S3 v2 (intro 1, 2, 3; outro 3, 11), lado a lado en el tablero (`2026-12-05-calabaza-compuerta-audio`). Medido: la boca se mueve un poco más (0,012–0,025 → 0,013–0,036) pero la correlación con la voz **baja** en los 5. Lo decide la familia mirando; si no mejora, el plan B (Blender como guía).
+- Visto: en «Señala» de primer plano el micrófono también queda cerca de la boca.
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
