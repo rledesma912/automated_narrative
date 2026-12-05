@@ -121,3 +121,16 @@ async def test_las_tarjetas(client, monkeypatch):
     assert por["Corto apagado"]["ia_nota"]
     assert por["Corto apagado"]["structure"] == "corto"
     assert por["Al día"]["ia_disponible"] is True
+    assert por["Al día"]["trabajando"] is False
+
+
+async def test_con_la_ia_trabajando(client):
+    from src.domain.jobs import Job, JobKind
+    from src.infrastructure.database.repositories import SQLJobRepository
+
+    story = await _historia("Ocupada")
+    await _version(story, 1)
+    await SQLJobRepository().create(Job(story_id=story.id, kind=JobKind.FULL_GENERATION))
+
+    [tarjeta] = (await client.get("/api/v1/video/historias")).json()
+    assert tarjeta["trabajando"] is True

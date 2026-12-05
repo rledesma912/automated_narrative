@@ -52,6 +52,7 @@ async def get_historias_para_el_video() -> list[dict]:
     de su guion. Solo lectura (Spec-460)."""
     scripts = SQLVideoScriptRepository()
     narratives = SQLGeneratedNarrativeRepository()
+    trabajando = {str(job.story_id) for job in await SQLJobRepository().list_active()}
     resultado = []
     for h in elegir([Version(**fila) for fila in await scripts.versiones_con_relato()]):
         estado = None
@@ -70,6 +71,7 @@ async def get_historias_para_el_video() -> list[dict]:
                 "con_guion": h.con_guion,
                 "estado": estado,
                 "nueva_sin_guion_id": h.nueva_sin_guion_id,
+                "trabajando": h.story_id in trabajando,  # la IA trabaja en la historia
                 **ia_de(h.structure),
             }
         )
