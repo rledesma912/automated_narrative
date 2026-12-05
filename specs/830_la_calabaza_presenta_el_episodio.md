@@ -14,7 +14,7 @@
 1. Lo pidió el usuario el 2026-11-30: **lo único que se genera solo, por ahora, es la Calabaza de la Cripta en el intro y el outro** de cada relato. La lectura la graban los chicos con su voz (decisión de la familia); el guion (Spec-610) queda como está.
 2. Pidió también **desafiar lo construido** y pensarlo sin el sesgo de la 810. Y que este flujo sea **el modelo** para lo que viene: el proyecto de DaVinci Resolve, las imágenes con ComfyUI, etc. Por eso importa tanto el **patrón del arnés** como el video.
 3. El texto ya existe y se edita en «Para el video» → «La calabaza» (`calabaza.intro`, 50–80 palabras; `calabaza.outro`, 100–140, termina en «Buenas noches»). `presentador.yaml` ya tiene un `cierre_fijo` (vacío).
-4. La voz es la de `audiogen` (`[voice=calabaza]`): grave, susurrada, lenta. La semilla de cada segmento sale del **hash de su texto** (SDD 170, P1): una oración que no cambió da el mismo audio.
+4. La voz es la de `audiogen` **producción**, `[voice=calabaza-grave]` (D15; los spikes usaron `calabaza` de dev): grave, susurrada, lenta. La semilla de cada segmento sale del **hash de su texto** (SDD 170, P1): una oración que no cambió da el mismo audio.
 5. **El diseño de la Calabaza está definido** (usuario, 2026-11-30): la figura grande de `scripts/research/790/insumos/calabaza/diseno_definido_2026-11-30.jpg` (camisa violeta, chaleco negro con cadena, capa negra con forro y vivos violetas y cuello alto, pantalón, botas, guantes, auriculares y micrófono). La biblioteca y las poses salen de ahí.
 6. Todo local, en la RTX 3060 de 12 GB que comparten las miniaturas de Yael y `audiogen`.
 7. **Respuestas del usuario (2026-11-30):**
@@ -61,7 +61,7 @@ POR EPISODIO (intro y outro, por separado)
 ```
 
 ### 3.1 Los pasos
-- **[1] Voz.** Una oración por segmento en el DSL de `audiogen` (`[voice=calabaza]`). Vuelve el WAV y, como cada segmento es una oración, sus tiempos exactos (sin modelo de alineado). Se sintetiza **todo** el texto, el cierre también (cada relato puede cerrar distinto).
+- **[1] Voz.** Una oración por segmento en el DSL de `audiogen` (`[voice=calabaza-grave]`, D15). Vuelve el WAV y, como cada segmento es una oración, sus tiempos exactos (sin modelo de alineado). Se sintetiza **todo** el texto, el cierre también (cada relato puede cerrar distinto).
 - **[2] Plan** (Python, determinístico, semilla por episodio). Reglas en `config/calabaza/plan.yaml`:
   - intro: la **cortina de entrada** (el título del relato tipo máquina de escribir sobre la cripta, con el FX elegido; sin GPU) → la primera oración en **plano medio hablando** (el que les gustó) → el resto en **primer plano hablando**, con detalles de la cripta o planos de escucha en los silencios largos;
   - outro: lo mismo y, al final, la **cortina de salida** (los ojos que se apagan y el texto que elijan);
@@ -69,7 +69,7 @@ POR EPISODIO (intro y outro, por separado)
   - cortes cada 1,5–2,5 s en los silencios (lo de la 810), sin repetir la misma pose dos tomas seguidas, golpes de zoom en las palabras fuertes.
   - Cuántas tomas habladas en plano medio (las más caras y las que más se alejan) es un tope de la config.
 - **[3] Borrador.** Cada hueco a generar se muestra con la foto de su pose; los de la biblioteca, con su clip. Se ve en la pestaña en segundos, con la voz real: si el ritmo o el reparto no van, se cambia el plan (otra semilla, o mover una toma) **antes** de gastar GPU.
-- **[4] Tomas nuevas.** LTX-2.3 con el audio de ese tramo y la pose de la biblioteca, una toma por llamada (D15). Primer plano a 512², plano medio a 832 × 448. Chequeos del principio 5; si no pasa, otra semilla (hasta 2).
+- **[4] Tomas nuevas.** LTX-2.3 con el audio de ese tramo y la pose de la biblioteca, una toma por llamada (D15 de la 790). **Dos tomas por tramo, con semillas distintas, y las elige Lucas** (D13); el chequeo del principio 5 marca las que fallan en lo evidente, no las descarta. Primer plano a 512², plano medio a 832 × 448.
 - **[5] Montaje.** Python resuelve la línea de tiempo: corta, aplica la cámara (mano, acercamientos), corrige el color de la cripta, devuelve el violeta de los ojos (siguiendo la cara cuadro a cuadro) y pone **siempre el audio de [1]**. Suma los FX elegidos en su lugar, los títulos y las transiciones. Exporta el MP4 (1280 × 720, H.264 + AAC) y el FCPXML con los archivos de cada toma.
 - **Títulos y glitch como clips, no como efectos:** el FCPXML no lleva los efectos de Fusion de DaVinci, así que la máquina de escribir y el glitch se **renderizan como clips** (Python + ffmpeg: letra por letra con la fuente del banco; el glitch con cortes de color y desplazamientos de franjas) y van en su pista. Así salen iguales en el MP4 y en DaVinci, y Lucas los puede mover o cambiar. Blender queda para títulos en 3D si hacen falta (el MCP de Blender está disponible; se decide en S2 si Python alcanza).
 
@@ -109,8 +109,8 @@ Un zip con la línea de tiempo (FCPXML) y una carpeta con los archivos; en DaVin
 - **No es un `.drp`** (el proyecto propio de DaVinci, cerrado): es una línea de tiempo que DaVinci importa. Y es de ida: lo que Lucas cambia en DaVinci no vuelve al sitio.
 - **Se arma con su configuración** (resolución y cuadros por segundo de sus proyectos), para que pegue en su línea de tiempo sin reescalar.
 
-### 5.2 Las tomas una por una (D9)
-Debajo del video armado, cada toma hablada con su número, su plano, la oración que cubre y su video **con su tramo de voz**, para que Lucas la mire suelta. En cada una:
+### 5.2 Las tomas una por una (D9, D13)
+Debajo del video armado, cada tramo hablado con su número, su plano, la oración que cubre y **sus dos tomas** con su tramo de voz, para que Lucas las mire sueltas y elija (D13). En cada tramo:
 - **«Otra toma»:** la misma toma con otra semilla (un gesto raro, se da vuelta, la boca no acompaña).
 - **«Más boca» / «Menos boca»:** la rehace con el nivel de boca de al lado (§12, D8); muestra en cuál está.
 - **«Me quedo con esta»:** la marca aprobada. **Nunca se reemplaza sola una toma aprobada** (principio 6); rehacer pregunta con `ForgeConfirm` y dice cuánto tarda (2 a 4 min).
@@ -166,7 +166,7 @@ S1 y S2 no necesitan el cuerpo; S3 y S4 usan el diseño definido.
 6. **El guion ya no exige «Buenas noches»** (usuario, 2026-11-30): `presentador.yaml` → `outro.cierre` es una guía para la IA («la de siempre, pero puede ser otra») y `VideoScriptBuilder` ya no lo chequea. Hecho en esta rama.
 
 ## 11. Preguntas abiertas
-1. ¿Con qué resolución y cuadros por segundo arma Lucas sus proyectos (p. ej. 1920 × 1080 a 30)? ¿Qué versión de DaVinci (19, 20…)?
+Ninguna (la de la resolución de Lucas se respondió en D14).
 
 ---
 
@@ -259,5 +259,6 @@ Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio),
 
 12. **El plano de costado, solo con «gira hacia la cámara»** (usuario, 2026-12-05): en las tomas habladas de costado, el prompt dice que gira la cara hacia la cámara mientras habla (sin eso falló en 2 de 3 intentos).
 
-### Propuestas a confirmar
-- **Varias semillas por toma de noche** (2–3) y el chequeo sin IA descarta las evidentes: llegan a Lucas tomas ya filtradas. Más GPU, sin nadie mirando.
+13. **Dos tomas por tramo y las elige Lucas** (usuario, 2026-12-05): «Armar el video» genera dos por cada tramo hablado (semillas distintas); en §5.2 Lucas ve las dos y elige con «Me quedo con esta». El chequeo sin IA solo las marca. «Otra toma» y «Más / Menos boca» siguen para cuando ninguna de las dos sirve. El doble de GPU: el intro (~5 tomas) pasa de ~10 a ~20 min.
+14. **El proyecto de Lucas: 1920 × 1080 a 24 cuadros, DaVinci Resolve la última versión** (la baja el 2026-12-05; la que probamos en S2 es la 21.2.1). El MP4 y el FCPXML salen así (§5.1). LTX genera a 24 cuadros, así que no hay que convertir.
+15. **La voz es `calabaza-grave`, de `audiogen` producción** (API prd :8020). Los spikes usaron `calabaza` (dev :8050): los tiempos y las tomas de las pruebas no se reusan.
