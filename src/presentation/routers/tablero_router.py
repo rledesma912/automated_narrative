@@ -48,6 +48,9 @@ def _archivo(
         "url": _url(e.id, a.archivo),
         "tipo_medio": tipo_medio(a.archivo),
     }
+    if vista["tipo_medio"] == "descarga":  # se muestra cuánto pesa antes de bajarlo
+        ruta = svc.ruta_de(e, a.archivo)
+        vista["mb"] = round(ruta.stat().st_size / 2**20, 1) if ruta and ruta.is_file() else None
     if opiniones is not None:
         del_archivo = [o for o in opiniones if o.archivo == a.archivo]
         vista["me_gusta"] = sum(o.tipo == "me_gusta" for o in del_archivo)
@@ -141,6 +144,8 @@ async def archivo(entrega_id: str, archivo: str) -> FileResponse:
     if archivo.lower().endswith(".svg"):
         # Un SVG puede traer <script>: que el navegador no lo corra.
         headers["Content-Security-Policy"] = "script-src 'none'"
+    if tipo_medio(archivo) == "descarga":
+        headers["Content-Disposition"] = f'attachment; filename="{ruta.name}"'
     media = mimetypes.guess_type(archivo)[0] or "application/octet-stream"
     return FileResponse(ruta, media_type=media, headers=headers)
 

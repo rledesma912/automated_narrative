@@ -174,6 +174,10 @@ PERMITIDOS: dict[tuple[str, str], str] = {
     ): "header HTTP de descarga",
     ("src/presentation/routers/video_router.py", "text/plain; charset=utf-8"): "tipo MIME",
     (
+        "src/presentation/routers/tablero_router.py",
+        'attachment; filename="{…}"',
+    ): "header HTTP de descarga (Spec-795 §12: los .zip)",
+    (
         "src/presentation/routers/story_router.py",
         "Historia '{…}' eliminada de DB",
     ): "respuesta del API (la UI no la muestra)",

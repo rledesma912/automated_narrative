@@ -9,6 +9,8 @@ proyectos:
   reels: Reels
 
 tope_mb_por_archivo: 20
+# Lo que se baja en vez de verse (un .zip con el proyecto para DaVinci): pesa más.
+tope_mb_descarga: 200
 
-# Imágenes y diagramas, y audio o video corto (D2).
-extensiones: [png, jpg, jpeg, webp, svg, gif, mp4, mp3, wav]
+# Imágenes y diagramas, audio o video corto (D2), y zips para bajar.
+extensiones: [png, jpg, jpeg, webp, svg, gif, mp4, mp3, wav, zip]

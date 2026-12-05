@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
+import yaml
 
 from src.config import settings
 from src.infrastructure.database.connection import init_db
@@ -145,3 +146,21 @@ async def test_la_tabla_vieja_suma_la_columna(monkeypatch, tmp_path):
     filas = conn.execute("SELECT tipo, navegador FROM tablero_opinion").fetchall()
     conn.close()
     assert filas == [("me_gusta", "")]
+
+
+async def test_un_zip_se_descarga(client):
+    c, base = client
+    carpeta = entrega(base, ID)
+    (carpeta / "para_davinci.zip").write_bytes(b"PK\x03\x04")
+    datos = yaml.safe_load((carpeta / "entrega.yaml").read_text())
+    datos["imagenes"].append({"archivo": "para_davinci.zip", "leyenda": "Para DaVinci"})
+    (carpeta / "entrega.yaml").write_text(yaml.safe_dump(datos, allow_unicode=True))
+
+    e = (await c.get(f"/api/v1/tablero/entregas/{ID}")).json()
+    [z] = [a for a in e["sueltas"] if a["archivo"] == "para_davinci.zip"]
+    assert z["tipo_medio"] == "descarga"
+    assert z["mb"] == 0.0
+    r = await c.get(f"/api/v1/tablero/entregas/{ID}/archivos/para_davinci.zip")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    assert r.headers["content-disposition"] == 'attachment; filename="para_davinci.zip"'
