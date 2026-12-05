@@ -295,6 +295,9 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 - Visto: en «Señala» de primer plano el micrófono también queda cerca de la boca.
 - **Veredicto del usuario (2026-12-05): «Mejoraron y son utilizables».** Excepciones: en el outro 3 (plano medio, «Quieto») es mejor la de antes, y en el outro 11 la boca tiene **una línea dibujada** (un defecto de la generación). La medición de la boca **no coincidió** con lo que vieron (decía que empeoraba): queda solo como pista, no para elegir. → D20.
 
+### S3 v3, Lucas elige en el tablero (2026-12-05, `s3v3_lucas_elige.py`) — EN CURSO
+El puente hasta la §5.2 (propuesta del usuario: «dejar las tomas sueltas y que, cuando Lucas elija, solo reste armar el editable»). Con D16–D18 y D20: dos tomas por tramo con la compuerta; se descarta sola solo la que se corre o se acerca. Cada toma suelta en el tablero (`…-elegi-las-tomas-intro|outro`), 1080p con la voz de su tramo ya 0,12 s antes, una fila por tramo con su texto. Lucas marca «Me gusta» en la que va («No va» en todas = otra toma, `otra <cual> <n>`); `armar` lee las opiniones de esa entrega y arma el zip con las elegidas en V1 (la otra apagada en V2). Las opiniones son anónimas: en esas entradas marca solo Lucas. Lo que se aprenda (si dos alcanzan, qué le falta) entra a la §5.2 antes del PLAN de B.
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
