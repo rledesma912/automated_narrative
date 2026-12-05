@@ -95,18 +95,29 @@ El canal no tiene recursos propios todavía y los videos **no llevan música**: 
   0. **«Lo que lleva»** (sin IA): del banco, qué FX va en la entrada, en la salida y en cada momento marcado del borrador; la fuente de los títulos; la transición (glitch o corte). Viene propuesto con lo del episodio anterior.
   1. **«Escuchar la voz»** (job corto, ~1 min) → el audio, y cuánto dura de verdad.
   2. **«Ver el borrador»** (sin GPU) → el borrador con la voz, los FX, los títulos y las transiciones ya puestos; «Otro reparto» si no va.
-  3. **«Armar el video»** (job, con el tiempo estimado y la cola de GPU) → el video; en cada toma generada, «Otra toma».
+  3. **«Armar el video»** (job, con el tiempo estimado y la cola de GPU) → el video y, debajo, **las tomas una por una** (§5.2).
   4. **«Descargar .mp4»** y **«Descargar para DaVinci»** (zip con el FCPXML y las tomas).
 - Si el texto cambia, cada paso dice qué quedó desactualizado y qué se reusa («cambiaron 2 oraciones: se rearman 3 tomas»).
 - El resumen de arriba («Episodio ≈ 7 min 44 s, con la calabaza») usa la duración real de la voz cuando la hay.
-- Sin pasos ni pantallas nuevas (todo dentro de la pestaña).
+- Sin pasos nuevos en el asistente: todo vive dentro de la pestaña. **Se llega también desde el menú** («Para el video», Spec-870): la tarjeta de cada historia suma un chip del intro y el outro («sin hacer» / «hechos» / «desactualizados»).
 
 ### 5.1 Lo que recibe Lucas para DaVinci («Descargar para DaVinci»)
 Un zip con la línea de tiempo (FCPXML) y una carpeta con los archivos; en DaVinci gratis: Archivo → Importar → Línea de tiempo, y «Volver a vincular» la carpeta si pide.
-- **Editable:** cada toma como clip suelto en su pista (Calabaza, cortinas, detalles), los cortes, la voz, cada FX en su pista, los títulos y el glitch como clips. Puede mover, recortar, borrar, cambiar un FX o un título, y sumar los suyos.
+- **Editable:** cada toma como clip suelto en su pista (Calabaza, cortinas, detalles), los cortes, cada FX en su pista, los títulos y el glitch como clips.
+- **La voz en su propia pista, continua (D10):** el master de `audiogen` entero, debajo de los videos, con el adelanto de D7 ya aplicado; las tomas van **sin audio**. Así Lucas cambia o recorta una toma sin tocar la voz, y una toma rehecha en el sitio entra en su lugar sin mover nada. (El spike S2 llevaba la voz pegada en cada toma: hay que probar la pista aparte en su DaVinci.) Puede mover, recortar, borrar, cambiar un FX o un título, y sumar los suyos.
 - **Ya horneado en cada toma:** el violeta de los ojos y el color de la cripta (el arreglo técnico, para que la toma se vea bien suelta). Los movimientos de cámara (zoom, mano): en S2 se ve si llegan como movimiento editable de DaVinci; si no, van horneados.
 - **No es un `.drp`** (el proyecto propio de DaVinci, cerrado): es una línea de tiempo que DaVinci importa. Y es de ida: lo que Lucas cambia en DaVinci no vuelve al sitio.
 - **Se arma con su configuración** (resolución y cuadros por segundo de sus proyectos), para que pegue en su línea de tiempo sin reescalar.
+
+### 5.2 Las tomas una por una (D9)
+Debajo del video armado, cada toma hablada con su número, su plano, la oración que cubre y su video **con su tramo de voz**, para que Lucas la mire suelta. En cada una:
+- **«Otra toma»:** la misma toma con otra semilla (un gesto raro, se da vuelta, la boca no acompaña).
+- **«Más boca» / «Menos boca»:** la rehace con el nivel de boca de al lado (§12, D8); muestra en cuál está.
+- **«Me quedo con esta»:** la marca aprobada. **Nunca se reemplaza sola una toma aprobada** (principio 6); rehacer pregunta con `ForgeConfirm` y dice cuánto tarda (2 a 4 min).
+- Rehacer una toma es un job chico de una toma (`calabaza_video {paso: toma, toma: n, nivel?}`), con la espera de GPU. Las otras no se tocan.
+- **Con el audio no pasa nada:** la voz nunca se regenera; la duración de la toma la fija su tramo, así que la nueva dura lo mismo y el montaje no se corre; el adelanto de D7 se aplica al armar, no dentro de la toma; los cortes caen en los silencios entre oraciones. Lo único que puede cambiar es la pose con que termina la toma (el corte con la siguiente).
+- Lo que no se cambia desde acá: **el texto**. Cambiar lo que dice la Calabaza es el paso de la voz; ahí se rehacen solo las tomas de las oraciones que cambiaron (principio 4).
+- El chequeo sin IA (principio 5) solo saca lo evidente (cuadros negros, la cabeza que no es la de referencia, de espaldas). **Si la boca acompaña la voz lo decide Lucas mirando:** no hay un detector confiable para una boca de calabaza (los que hay son para caras humanas).
 
 ## 6. Dónde vive
 ```
@@ -139,6 +150,7 @@ S1 y S2 no necesitan el cuerpo; S3 y S4 usan el diseño definido.
 - Unit: el plan (cortinas en su lugar, topes, sin repetir poses, cortes en silencios), la línea de tiempo (las duraciones suman la del audio), los hash (cambiar una oración invalida solo sus tomas), chequeos de toma, cliente de audiogen con un falso.
 - Integración: el job punta a punta con `FakeComfy` y un audiogen falso; el MP4 dura lo que el audio y el FCPXML referencia todas las tomas.
 - Vitest/E2E: la pestaña con sus tres pasos y los estados («desactualizado», «se reusan N tomas»).
+- Rehacer una toma (§5.2): cambia solo esa toma (hash, semilla o nivel), conserva su duración, no toca la voz ni las otras; una aprobada no se reemplaza sin confirmar; el FCPXML apunta a la toma nueva y la voz sigue en su pista.
 
 ## 9. Boundaries
 - **Siempre:** una tarea por llamada a ComfyUI; prompts en positivo; el audio del MP4 es el de audiogen; la IA solo con un botón; textos y prompts en `config/` (Spec-620); liberar la VRAM.
@@ -183,7 +195,7 @@ S1 la voz ──► S2 plan, borrador y DaVinci ──► S3 punta a punta
 | **B1 el banco** | `src/domain/banco.py` (pieza, ficha, licencias que sirven), `src/application/services/banco.py` (leer por tipo y etiqueta, hash, chequeo de licencia y aprobación), CLI `banco registrar | lista`, `data/banco/` montado de solo lectura en los dos compose, `GET /banco` | `make dev-rebuild`; `uv run python -m src banco lista` |
 | **B2 la voz** | `src/infrastructure/adapters/audiogen/client.py` (DSL, job, audio; falso para tests), `calabaza/voz.py`, job `calabaza_video {paso: voz}`, «Escuchar la voz» con la duración real | La pestaña «La calabaza» con el audio |
 | **B3 lo que lleva, el plan y el borrador** | `config/calabaza/plan.yaml`, `calabaza/plan.py` (Python puro), `calabaza/titulos.py` (máquina de escribir y glitch como clips), `calabaza/borrador.py`; «Lo que lleva» (FX, fuente, transición del banco) y «Ver el borrador» / «Otro reparto» | El borrador con la voz, los FX y los títulos |
-| **B4 las tomas** | `calabaza/tomas.py` (LTX una por llamada, hash, chequeos, hasta 2 semillas), `video_script.data.calabaza`, la espera de GPU de las miniaturas, «Armar el video» y «Otra toma» | Las tomas en la pestaña, «se reusan N tomas» |
+| **B4 las tomas** | `calabaza/tomas.py` (LTX una por llamada, hash, chequeos, hasta 2 semillas, el nivel de boca por toma), `video_script.data.calabaza`, la espera de GPU de las miniaturas, «Armar el video» y las tomas una por una (§5.2: «Otra toma», «Más boca / Menos boca», «Me quedo con esta») | Las tomas en la pestaña, «se reusan N tomas» |
 | **B5 el montaje y las descargas** | `calabaza/montaje.py` (cortes, cámara, ojos, color, FX, títulos), el escritor de FCPXML elegido en S2, «Descargar .mp4» y «Descargar para DaVinci» (zip) con la resolución y los cuadros de Lucas | El MP4 y el zip; Lucas lo abre |
 | **B6 cierre** | `estimated_seconds.calabaza_video` con lo medido, `CLAUDE.md`, `config/calabaza/README.md`, E2E de la pestaña | `make test`, `make lint`, `make dev-status` |
 
@@ -226,3 +238,26 @@ Primer plano 512² con la receta `ltx` de la 810 (semilla 11, imagen de inicio `
 - **El chequeo de la 810 no sirve para el primer plano:** mide zonas fijas de la pose de cuerpo; con la cabeza que se inclina da falsos «la cabeza cambia» y correlaciones negativas. Para B4 hace falta seguir la boca cuadro a cuadro (`seguir` de la 810) antes de medir.
 - **GPU:** 197 s para 7,4 s de audio y ~68 s para 3,4 s (~27 y ~20 s de GPU por segundo de toma, con el modelo cargado en la primera).
 - **Si los chicos no ven que habla, opciones (a decidir con ellos):** (1) el prompt pide más la boca y menos la cabeza; (2) más semillas y elegir con el chequeo de la boca; (3) para LTX, la oración dicha con una voz no susurrada de `audiogen` (misma duración no garantizada: descartada salvo que se estire); (4) aceptar menos boca y apoyarse en los cortes, los ojos y los planos de escucha.
+
+### S1 la boca, segunda vuelta (2026-12-03 a 05) — PASA con el nivel intermedio
+Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio), LTX 416 × 224 → ×2, semilla 11. Scripts `s1b_*` a `s1i_*`, investigación en `investigacion_lipsync.md`, todo en el tablero de dev (`2026-12-05-calabaza-*`).
+- **El desfase:** la voz **0,12 s antes** que el video se ve mejor (prueba A). No hay un retraso fijo medible; la boca se mueve poco.
+- **Lo que no sirvió:** otra guía de audio para LTX (casi sin cambio), la fuerza de la imagen 0,5 (poco cambio), la primera pasada a 544 × 288 (la cámara se acerca toda la toma y pierde definición: solo como recurso excepcional), la luz dentro de la boca (se lee cada apertura, pero muy marcada para Yael y Lucas; queda la opción de una luz mucho más tenue).
+- **El sampler oficial** (`euler_ancestral_cfg_pp` / `euler_cfg_pp`) abre más la boca; con el prompt «abre grande, asiente, gesticula» **a la familia no le gustó**: abre demasiado y se mueve tanto que se ve el cuello humano.
+- **Calma** (cuerpo quieto, boca chica) con el sampler de antes (`euler`): bien en primer plano, pero en el plano medio **la boca no se mueve nada**.
+- **Elegido: el nivel intermedio** (usuario, 2026-12-05): cuerpo quieto y calmo, la boca «se abre a medias y se cierra en cada palabra», `euler`. Los prompts dicen lo que hace, en positivo (el «does not nod» se lee como «nod»).
+- **El plano de costado es el que falla:** con la semilla 7 se acercó y salió borroso (12-03); con «calma» terminó de espaldas. Con «gira la cara hacia la cámara mientras habla» empieza de costado y termina de frente.
+- **El cuello:** la imagen de partida deja un hueco oscuro entre la calabaza y la camisa abierta; cuando la cabeza se mueve, LTX lo rellena con un cuello humano. Moverse menos ayuda; arreglarlo es retocar la imagen (subir el cuello de la capa). **Por ahora queda la imagen actual.**
+- **Tiempos:** ~100–270 s por toma con `euler` (la primera de la tanda carga el modelo); pico 11,5 GB de 12.
+
+## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
+7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
+8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
+9. **Lucas ve cada toma y la rehace** (§5.2): «Otra toma», «Más boca / Menos boca», «Me quedo con esta».
+10. **La voz en su propia pista** del FCPXML, las tomas sin audio (§5.1). A probar en el DaVinci de Lucas antes de B5.
+11. **El cuello:** se planifica retocar la figura (el cuello de la capa más alto, con Qwen-Edit, local) y verla en imagen fija con Yael antes de gastar GPU en video. Por ahora, la imagen actual.
+
+12. **El plano de costado, solo con «gira hacia la cámara»** (usuario, 2026-12-05): en las tomas habladas de costado, el prompt dice que gira la cara hacia la cámara mientras habla (sin eso falló en 2 de 3 intentos).
+
+### Propuestas a confirmar
+- **Varias semillas por toma de noche** (2–3) y el chequeo sin IA descarta las evidentes: llegan a Lucas tomas ya filtradas. Más GPU, sin nadie mirando.
