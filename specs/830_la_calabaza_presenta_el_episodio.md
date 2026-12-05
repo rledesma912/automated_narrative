@@ -269,6 +269,7 @@ Sin lo de los chicos (escenario, FX, fuentes): la cripta es la de prueba (`s0v/c
 - **Escucha (LTX con silencio, 2 × 4 s, ~3 min):** la boca queda cerrada; loop ida y vuelta de 8 s. De frente casi quieto; de costado gira la cabeza.
 - **Detalles (~8 min):** las velas con Z-Image, bien. El micrófono y los auriculares con Qwen-Edit **no salen como detalle** (hace la cabeza entera y otra cripta, más clara): mejor recortarlos de las poses o de las tomas.
 - Tablero `2026-12-05-calabaza-ojos-escucha-detalles` (también las 3 criptas de prueba).
+- **Elegido en el tablero (2026-12-05, `s4_eleccion.yaml`):** una versión de cada pose (también «Secreto» y «Pensativo» con el micrófono delante de la boca, y «De costado» A con el micrófono en la otra mano), la **cripta 22** (las poses ya están recompuestas en `salidas/s4/elegidas/`; la escucha se rehace con LTX), las velas A, el micrófono B y los auriculares B, y los dos loops de escucha. **Los ojos: «No va» a los dos**, sin nota: falta saber qué no va.
 
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
