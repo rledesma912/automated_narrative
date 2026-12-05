@@ -1,0 +1,69 @@
+<%
+/*
+ * Spec-870: «Para el video». Las historias con relato, el estado de su guion y, en un clic,
+ * la página del video o «Armar el guion».
+ * Variables: historias (GET /video/historias), estimateLabels (opcional).
+ */
+const guionEstimate = locals.estimateLabels ? (locals.estimateLabels.video_script || '') : '';
+const detalle = (guionEstimate ? `Tarda ${guionEstimate}. ` : '') +
+  'La IA reparte el relato en bloques para leer, escribe lo que dice la calabaza y arma lo que va en pantalla. El relato no cambia.';
+const chipGuion = (h) => {
+  if (h.trabajando) return { cls: 'chip-forge--info', texto: 'La IA está trabajando' };
+  if (!h.con_guion) return { cls: 'chip-forge--info', texto: 'Sin guion' };
+  if (h.estado === 'al_dia') return { cls: 'chip-forge--cumple', texto: 'Con guion' };
+  return { cls: 'chip-forge--parcial', texto: 'El relato cambió' };
+};
+const botonGuion = (h, narrativeId, texto) => `
+  <button type="button" ${(h.ia_disponible === false) ? 'data-ia-apagada disabled' : (h.trabajando ? 'disabled' : '')}
+          class="btn-forge-outline-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed self-start"
+          data-armar-guion="${narrativeId}" data-story-id="${h.story_id}"
+          data-detalle="${detalle}">
+    <i data-lucide="clapperboard" class="w-4 h-4"></i>
+    ${texto}
+  </button>
+  <p class="hidden nota-forge nota-forge--error w-full" role="alert" data-guion-error="${narrativeId}"></p>`;
+%>
+<div class="max-w-5xl mx-auto flex flex-col gap-6">
+  <div class="flex flex-col gap-2">
+    <h2 class="heading-forge-lg">Para el video</h2>
+    <p class="pista-forge"><i data-lucide="info"></i><span>Las historias que ya tienen relato. Desde acá armás su guion para el video o lo abrís.</span></p>
+  </div>
+  <% if (!historias.length) { %>
+    <p class="nota-forge nota-forge--info">Todavía no hay relatos. Cuando escribas uno en «El relato», aparece acá.</p>
+  <% } else { %>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <% historias.forEach(h => { const chip = chipGuion(h); const href = `/historia/${h.story_id}/relatos/${h.narrative_id}/video`; %>
+        <div class="card-forge flex flex-col gap-3" data-video-historia="<%= h.story_id %>">
+          <div class="flex items-start justify-between gap-3">
+            <% if (h.con_guion) { %>
+              <a href="<%= href %>" class="font-serif text-lg hover:text-forge-accent"><%= h.title || 'Sin título' %></a>
+            <% } else { %>
+              <span class="font-serif text-lg"><%= h.title || 'Sin título' %></span>
+            <% } %>
+            <span class="flex flex-wrap justify-end gap-1.5" data-video-chips>
+              <% if (h.structure === 'corto') { %><span class="chip-forge chip-forge--info" data-corto>Corto</span><% } %><% if (h.structure === 'largo') { %><span class="chip-forge chip-forge--info" data-larga>Larga</span><% } %>
+              <span class="chip-forge <%= chip.cls %>"><%= chip.texto %></span>
+            </span>
+          </div>
+          <% if (h.con_guion) { %>
+            <a href="<%= href %>" class="btn-forge-outline-sm cursor-pointer self-start">
+              <i data-lucide="clapperboard" class="w-4 h-4"></i>
+              Abrir «Para el video»
+            </a>
+          <% } else { %>
+            <%- botonGuion(h, h.narrative_id, 'Armar el guion') %>
+          <% } %>
+          <% if (h.nueva_sin_guion_id) { %>
+            <p class="pista-forge"><i data-lucide="info"></i><span>Hay una versión más nueva del relato, sin guion.</span></p>
+            <%- botonGuion(h, h.nueva_sin_guion_id, 'Armar el guion de la versión nueva') %>
+          <% } %>
+          <% if (h.ia_disponible === false && h.ia_nota) { %>
+            <p class="pista-forge"><i data-lucide="info"></i><span><%= h.ia_nota %></span></p>
+          <% } %>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</div>
+<%- include('../partials/ia_modal') %>
+<script src="/js/ia-modal.js?v=<%= locals.assetVersion || '' %>" defer></script>

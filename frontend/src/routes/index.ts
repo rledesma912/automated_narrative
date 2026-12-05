@@ -9,6 +9,7 @@ import { loadEstimates } from "../middleware/estimates.middleware";
 import { nuevoPage, asistentePage, fragmentoAsistente } from "../controllers/asistente.controller";
 import { editarHref } from "../utils/rutas";
 import { miniaturasPage, miniaturaPage } from "../controllers/miniaturas.controller";
+import { videoIndexPage } from "../controllers/video.controller";
 import { tableroPage, entregaPage } from "../controllers/tablero.controller";
 import { tableroHabilitado } from "../utils/environment";
 
@@ -55,6 +56,9 @@ router.get("/historia/:storyId/relatos/:narrativeId/panel", loadEstimates, relat
 // Spec-610: corregir el relato en la web.
 router.get("/historia/:storyId/relatos/:narrativeId/corregir", loadEstimates, corregirRelatoPage);
 router.get("/historia/:storyId/relatos/:narrativeId/video", loadEstimates, videoPage);
+
+// Spec-870: «Para el video», las historias con relato y su guion.
+router.get("/video", loadEstimates, videoIndexPage);
 
 // Spec-790: las miniaturas para YouTube.
 router.get("/miniaturas", miniaturasPage);

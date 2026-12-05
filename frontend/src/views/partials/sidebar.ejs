@@ -1,7 +1,7 @@
 <%
 /*
  * Variables de entrada:
- *   activePage:  string — 'home' | 'generate' | 'gallery' | 'miniaturas' | 'tablero' | 'debug' | 'components'
+ *   activePage:  string — 'home' | 'generate' | 'gallery' | 'video' | 'miniaturas' | 'tablero' | 'debug' | 'components'
  *   environment: (opcional) Spec-540 — { isDev, branch, commit }; sin él, prod.
  *   tablero:     (opcional) si se muestra el Tablero (solo en dev).
  */
@@ -10,6 +10,7 @@ const navItems = [
   { page: 'home',       href: '/',           icon: 'home',         label: 'Inicio'      },
   { page: 'generate',   href: '/nuevo',      icon: 'pen-line',     label: 'Nuevo relato'     },
   { page: 'gallery',    href: '/galeria',    icon: 'library',      label: 'Mis historias' },
+  { page: 'video',      href: '/video',      icon: 'clapperboard', label: 'Para el video' },
   { page: 'miniaturas', href: '/miniaturas', icon: 'image',        label: 'Miniaturas' },
   { page: 'tablero',    href: '/tablero',    icon: 'layout-dashboard', label: 'Tablero' },
   ].filter(item => item.page !== 'tablero' || locals.tablero);
