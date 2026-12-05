@@ -158,9 +158,117 @@ async def test_armar_las_4_y_recolorear(client):
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["texts"] == textos
 
 
+async def test_con_la_casilla_arma_su_composicion_y_dos_parecidas(client):
+    """Spec-840: «Lo dibujé en el lugar donde va» → las 4 composiciones: dos fieles (sin
+    ubicar ni espejar, la guía son sus bocetos) y dos «Parecida» (Qwen reimagina la escena y
+    sigue el mismo camino: foto del personaje, prompt de la IA, foto guiada)."""
+    c, fake = client
+    sid = await _story(c)
+    for tipo in ("personaje", "escenario"):
+        resp = await c.post(
+            f"/api/v1/stories/{sid}/thumbnail/sketches/{tipo}",
+            files={"file": (f"{tipo}.png", _png(figura=tipo == "personaje"), "image/png")},
+        )
+        assert resp.status_code == 200, resp.text
+    vista = (
+        await c.put(
+            f"/api/v1/stories/{sid}/thumbnail",
+            json={
+                "figure_description": "Una criatura flaca con cuernos.",
+                "place_description": "Una habitación con una ventana",
+                "figure_action": "Está entrando por la ventana.",
+                "en_su_lugar": True,
+            },
+        )
+    ).json()
+    assert vista["input"]["en_su_lugar"] is True
+    assert vista["input"]["figure_action"] == "Está entrando por la ventana."
+    nombres = {p["id"]: p["nombre"] for p in vista["plantillas"]}
+    assert nombres["fiel"] == "Como la dibujaste" and "A_der" in nombres
+
+    resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
+    assert resp.status_code == 202, resp.text
+    job = await _wait_job(c, resp.json()["job_id"])
+    assert job["status"] == "done", job
+
+    vista = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()
+    tanda = vista["batches"][-1]
+    assert [i["template"] for i in tanda["images"]] == [
+        "fiel",
+        "fiel_foto",
+        "parecida_angulo",
+        "parecida_pose",
+    ]
+    img = await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/parecida_pose.jpg")
+    assert img.status_code == 200
+    assert Image.open(io.BytesIO(img.content)).size == (1280, 720)
+    assert (await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/otra.jpg")).status_code == 404
+    # las piezas como siempre; por «Parecida»: Qwen, la escena recortada, la criatura
+    # fotografiada y recortada; las 4 fotos guiadas y la figura de cada una
+    assert fake.llamadas.count("reimaginar_escena") == 2
+    assert fake.llamadas.count("boceto_a_imagen") == 2
+    assert fake.llamadas.count("foto_img2img") == 1 + 2
+    assert fake.llamadas.count("foto_controlnet") == 1 + 4
+    assert fake.llamadas.count("recortar") == 2 + 2 * 2 + 4
+    textos = vista["texts"]
+    assert set(textos["fotos"]) == {"fiel", "fiel_foto", "reimaginar_angulo", "reimaginar_pose"}
+    assert "accion" in textos
+
+    # sin la casilla vuelven las plantillas
+    await c.put(f"/api/v1/stories/{sid}/thumbnail", json={"en_su_lugar": False})
+    resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
+    assert (await _wait_job(c, resp.json()["job_id"]))["status"] == "done"
+    tanda = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["batches"][-1]
+    assert [i["template"] for i in tanda["images"]][0] == "A_der"
+
+
 async def test_avisa_si_la_compu_de_las_imagenes_esta_apagada(client):
     c, fake = client
     sid = await _story(c)
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["comfy_disponible"] is True
     fake.vram = 0
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["comfy_disponible"] is False
+
+
+async def test_el_texto_se_pone_solo_se_cambia_y_se_mueve(client):  # Spec-850
+    c, _ = client
+    sid = await _story(c)
+    url = f"/api/v1/stories/{sid}/thumbnail"
+    assert (await c.post(f"{url}/titles")).status_code == 422  # sin tanda
+    assert (await c.put(url, json={"title_text": "x" * 61})).status_code == 422
+    for tipo in ("personaje", "escenario"):
+        await c.post(
+            f"{url}/sketches/{tipo}",
+            files={"file": (f"{tipo}.png", _png(figura=tipo == "personaje"), "image/png")},
+        )
+    vista = (
+        await c.put(url, json={"figure_description": "Una sombra.", "title_text": "No abras"})
+    ).json()
+    assert vista["titulo"]["palabras"] == ["No", "abras"] and vista["titulo"]["acento"] == [1]
+
+    resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
+    assert (await _wait_job(c, resp.json()["job_id"]))["status"] == "done"
+    tanda = (await c.get(url)).json()["batches"][-1]
+    assert tanda["titles"] and tanda["title_tried"] == "No abras"
+    d = tanda["titles"][0]["design"]
+    img = await c.get(f"{url}/images/1/titulo_{d}.jpg")
+    assert img.status_code == 200
+    assert Image.open(io.BytesIO(img.content)).size == (1280, 720)
+
+    # otro color y otras palabras: se rehace en el mismo lugar
+    vista = (await c.put(url, json={"title_color": "naranja", "title_accent": [0]})).json()
+    t = vista["batches"][-1]["titles"][0]
+    assert t["color"] == "naranja" and t["accent"] == [0]
+    assert (await c.get(f"{url}/images/1/titulo_{d}.jpg")).content != img.content
+    # ninguna palabra en color también se guarda
+    assert (await c.put(url, json={"title_accent": []})).json()["titulo"]["acento"] == []
+    # otra frase: vuelve la palabra que propone el sistema
+    vista = (await c.put(url, json={"title_text": "No mires atrás"})).json()
+    assert vista["titulo"]["acento"] == [2]
+    vista = (await c.post(f"{url}/titles")).json()
+    assert vista["batches"][-1]["title_tried"] == "No mires atrás"
+    assert (await c.post(f"{url}/titles/{d}/next")).status_code in (200, 404)
+    assert (await c.post(f"{url}/titles/otro/next")).status_code == 404
+    # cambiar el color de la imagen conserva el texto
+    vista = (await c.put(url, json={"color": "byn"})).json()
+    assert vista["batches"][-1]["titles"]

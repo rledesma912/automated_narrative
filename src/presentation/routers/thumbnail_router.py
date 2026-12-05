@@ -5,7 +5,9 @@
 - `PUT /stories/{id}/thumbnail`: guarda los campos (autoguardado). Si cambian el color o el
   tono y hay una tanda, la recolorea sin GPU.
 - `POST /stories/{id}/thumbnail/sketches/{personaje|escenario}`: sube un boceto (PNG o JPG).
-- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{plantilla}.jpg`.
+- `POST /stories/{id}/thumbnail/titles` (pone el texto, Spec-850) y `…/titles/{diseño}/next`.
+- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{opcion}.jpg` (una
+  plantilla o, con la casilla «Lo dibujé en el lugar donde va», una composición, Spec-840).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 
+from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arnes import carpeta_de, recolorear
 from src.application.services.miniatura.arte import arte
 from src.domain.thumbnail import Color, Figura, Thumbnail, ThumbnailInput
@@ -34,6 +37,7 @@ from src.presentation import thumbnail_jobs
 router = APIRouter(tags=["thumbnail"])
 
 MAX_BOCETO = 20 * 2**20
+MAX_TEXTO = 60  # Spec-850
 
 
 class ThumbnailUpdate(BaseModel):
@@ -42,6 +46,11 @@ class ThumbnailUpdate(BaseModel):
     place_description: str | None = None
     color: Color | None = None
     tone: str | None = None
+    figure_action: str | None = None  # Spec-840: «¿Qué está haciendo?»
+    en_su_lugar: bool | None = None  # Spec-840: «Lo dibujé en el lugar donde va»
+    title_text: str | None = None  # Spec-850
+    title_accent: list[int] | None = None
+    title_color: str | None = None
 
 
 async def _story_or_404(story_id: str):
@@ -84,7 +93,16 @@ def _vista(thumb: Thumbnail) -> dict:
     data["tono_propuesto"] = a.tono_del_lugar(thumb.input.place_description)
     data["tono_efectivo"] = a.tono_valido(thumb.input.tone, thumb.input.place_description)
     data["tonos"] = [{"id": k, "nombre": t.nombre} for k, t in a.tonos.items()]
-    data["plantillas"] = [{"id": k, "nombre": p.nombre} for k, p in a.plantillas.items()]
+    # las 8 opciones posibles (las plantillas y, con la casilla, las composiciones, Spec-840)
+    data["plantillas"] = [{"id": k, "nombre": n} for k, n in a.nombres().items()]
+    data["titulo"] = {
+        "palabras": thumb.input.title_text.split(),
+        "acento": titulo.acento(thumb.input, a),
+        "color": titulo.color(thumb.input, a),
+        "colores": [{"id": k, "nombre": n} for k, n in a.titulo.nombres_colores.items()],
+        "disenos": {k: d.nombre for k, d in a.titulo.disenos.items()},
+        "maximo": MAX_TEXTO,
+    }
     return data
 
 
@@ -108,16 +126,57 @@ async def get_thumbnail(story_id: str):
 @router.put("/stories/{story_id}/thumbnail")
 async def put_thumbnail(story_id: str, body: ThumbnailUpdate):
     story = await _story_or_404(story_id)
+    if body.title_text is not None and len(body.title_text.strip()) > MAX_TEXTO:
+        raise HTTPException(
+            status_code=422, detail=message("miniatura.texto_largo", maximo=MAX_TEXTO)
+        )
     thumb = await _thumb(story)
+    texto_antes = thumb.input.title_text
     antes = (thumb.input.color, thumb.input.tone, thumb.input.place_description)
     cambios = body.model_dump(exclude_none=True)
     thumb.input = thumb.input.model_copy(update=cambios)
+    if thumb.input.title_text.split() != texto_antes.split() and body.title_accent is None:
+        thumb.input.title_accent = None  # otras palabras: vuelve la que propone el sistema
+    if body.title_accent is not None or body.title_color is not None:
+        if await SQLJobRepository().get_active_for_story(story.id) is None:
+            titulo.redibujar(thumb, carpeta_de(str(story.id)))
     if (
         antes != (thumb.input.color, thumb.input.tone, thumb.input.place_description)
         and thumb.last_batch
     ):
         if await SQLJobRepository().get_active_for_story(story.id) is None:
             recolorear(thumb, carpeta_de(str(story.id)))
+    await SQLThumbnailRepository().save(thumb)
+    return _vista(thumb)
+
+
+async def _para_el_texto(story_id: str):
+    story = await _story_or_404(story_id)
+    if await SQLJobRepository().get_active_for_story(story.id) is not None:
+        raise HTTPException(status_code=409, detail=message("miniatura.armando"))
+    thumb = await _thumb(story)
+    if thumb.last_batch is None:
+        raise HTTPException(status_code=422, detail=message("miniatura.falta_la_tanda"))
+    return story, thumb
+
+
+@router.post("/stories/{story_id}/thumbnail/titles")
+async def put_titles(story_id: str):
+    """Spec-850: pone el texto en dos de las 4 (copias). Sin lugar, `titles` queda vacío."""
+    story, thumb = await _para_el_texto(story_id)
+    if not thumb.input.title_text.strip():
+        raise HTTPException(status_code=422, detail=message("miniatura.falta_el_texto"))
+    await asyncio.to_thread(titulo.poner, thumb, carpeta_de(str(story.id)))
+    await SQLThumbnailRepository().save(thumb)
+    return _vista(thumb)
+
+
+@router.post("/stories/{story_id}/thumbnail/titles/{diseno}/next")
+async def next_title(story_id: str, diseno: str):
+    """Spec-850 D4: «Probar otro lugar»."""
+    story, thumb = await _para_el_texto(story_id)
+    if not await asyncio.to_thread(titulo.otro_lugar, thumb, carpeta_de(str(story.id)), diseno):
+        raise HTTPException(status_code=404, detail=message("miniatura.no_existe"))
     await SQLThumbnailRepository().save(thumb)
     return _vista(thumb)
 
@@ -158,7 +217,8 @@ async def get_sketch(story_id: str, tipo: Literal["personaje", "escenario"]):
 
 @router.get("/stories/{story_id}/thumbnail/images/{tanda}/{plantilla}.jpg")
 async def get_image(story_id: str, tanda: int, plantilla: str):
-    if plantilla not in arte().plantillas:
+    a = arte()
+    if plantilla not in {*a.nombres(), *(f"titulo_{d}" for d in a.titulo.disenos)}:
         raise HTTPException(status_code=404, detail=message("miniatura.no_existe"))
     ruta = carpeta_de(story_id) / f"tanda_{tanda}" / f"{plantilla}.jpg"
     if not ruta.exists():

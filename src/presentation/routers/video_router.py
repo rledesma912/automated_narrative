@@ -15,6 +15,7 @@ from src.application.services.video import pdf as video_pdf
 from src.application.services.video import state as video_state
 from src.application.services.video.config import estructura_del_relato, video_config
 from src.application.services.video.files import slug
+from src.application.services.video.historias import Version, elegir
 from src.domain.models import GeneratedNarrative
 from src.domain.video import Mark, VideoScript
 from src.infrastructure.database.repositories import (
@@ -23,6 +24,7 @@ from src.infrastructure.database.repositories import (
     SQLVideoScriptRepository,
 )
 from src.messages import message
+from src.presentation.routers.authoring_router import ia_de
 
 router = APIRouter(tags=["Video"])
 
@@ -42,6 +44,38 @@ async def get_reading_settings(actos: int | None = None, estructura: str | None 
         "episodio_minutos": lectura.episodio(estructura).model_dump(),
         "estructura": estructura,
     }
+
+
+@router.get("/video/historias")
+async def get_historias_para_el_video() -> list[dict]:
+    """Spec-870 §2.5: las historias con relato, la versión que mira su tarjeta y el estado
+    de su guion. Solo lectura (Spec-460)."""
+    scripts = SQLVideoScriptRepository()
+    narratives = SQLGeneratedNarrativeRepository()
+    trabajando = {str(job.story_id) for job in await SQLJobRepository().list_active()}
+    resultado = []
+    for h in elegir([Version(**fila) for fila in await scripts.versiones_con_relato()]):
+        estado = None
+        if h.con_guion:
+            nid = UUID(h.narrative_id)
+            narrative = await narratives.get_by_id(nid)
+            script = await scripts.get_by_narrative(nid)
+            if narrative and script:
+                estado = video_state.state(script, narrative.content).estado
+        resultado.append(
+            {
+                "story_id": h.story_id,
+                "title": h.title,
+                "structure": h.structure,
+                "narrative_id": h.narrative_id,
+                "con_guion": h.con_guion,
+                "estado": estado,
+                "nueva_sin_guion_id": h.nueva_sin_guion_id,
+                "trabajando": h.story_id in trabajando,  # la IA trabaja en la historia
+                **ia_de(h.structure),
+            }
+        )
+    return resultado
 
 
 # ── Lectura ──────────────────────────────────────────────────────────────────

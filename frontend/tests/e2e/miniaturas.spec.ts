@@ -42,6 +42,19 @@ test("el formulario se guarda solo y el boceto se ve después de subirlo", async
   expect(vista.input.character_sketch).toBe("bocetos/personaje.png");
 });
 
+test("la casilla «Lo dibujé en el lugar donde va» y «¿Qué está haciendo?» se guardan solos (Spec-840)", async ({ page, request }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  await page.locator("#m-accion").fill("Está entrando por la ventana, agarrado del marco");
+  await page.locator('input[name="en_su_lugar"]').check();
+  await expect.poll(async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).input)
+    .toMatchObject({ en_su_lugar: true, figure_action: "Está entrando por la ventana, agarrado del marco" });
+  await page.reload();
+  await expect(page.locator('input[name="en_su_lugar"]')).toBeChecked();
+  await page.locator('input[name="en_su_lugar"]').uncheck();
+  await expect.poll(async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).input.en_su_lugar)
+    .toBe(false);
+});
+
 test("blanco y negro esconde el tono", async ({ page }) => {
   await page.goto(`/miniaturas/${STORY_ID}`);
   await expect(page.locator("[data-tono]")).toBeVisible();
@@ -59,4 +72,19 @@ test("«Armar las 4» sin el boceto del escenario avisa lo que falta", async ({ 
   await page.locator("#forge-confirm").getByRole("button", { name: "Armar" }).click();
   await expect(page.locator("[data-armar-error]")).toContainText("Falta el boceto del escenario");
   expect(jobs).toBe(1);
+});
+
+test("el texto se guarda solo y se eligen las palabras en color (Spec-850)", async ({ page, request }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  const titulo = async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).titulo;
+  await page.locator("#m-texto").fill("No abras la puerta");
+  await expect(page.locator("[data-palabra]")).toHaveCount(4);
+  await expect(page.locator('[data-palabra][value="3"]')).toBeChecked();
+  await page.locator('label:has([data-palabra][value="1"])').click();
+  await expect.poll(async () => (await titulo()).acento).toEqual([1, 3]);
+  await page.locator('label:has([data-color-texto][value="naranja"])').click();
+  await expect.poll(async () => (await titulo()).color).toBe("naranja");
+  await expect(page.locator("[data-poner-texto]")).toBeDisabled();
+  await page.locator("#m-texto").fill("x".repeat(61));
+  await expect(page.locator("[data-texto-error]")).toContainText("60 letras");
 });

@@ -1,0 +1,1 @@
+A real, unedited photograph taken on a very dark night with a 35mm lens, in muted desaturated colors with a cold blue-teal night tint, underexposed. {descripcion} Cold light comes in from the window, the rest of the room in deep shadow. Real textures of the furniture, the walls and the fabrics. Natural film grain. A real, lived-in, well kept home photographed by a person.

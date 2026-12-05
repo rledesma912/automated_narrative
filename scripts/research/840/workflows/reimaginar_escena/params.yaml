@@ -1,0 +1,8 @@
+# Spec-840 S2: Qwen-Edit 2511 con dos referencias. image1 = el escenario (manda el tamaño del
+# latente, 16:9); image2 = el personaje ya hecho.
+params:
+  escenario: { node: "7",  input: image }
+  personaje: { node: "17", input: image }
+  prompt:    { node: "9",  input: prompt }
+  semilla:   { node: "14", input: seed }
+  prefijo:   { node: "16", input: filename_prefix }

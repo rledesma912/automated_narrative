@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from src.application.services.tablero.config import tablero_config
 from src.config import settings
-from src.domain.tablero import Entrega
+from src.domain.tablero import Entrega, tipo_medio
 from src.messages import message
 
 YAML = "entrega.yaml"
@@ -73,7 +73,6 @@ def leer(carpeta: Path) -> Entrega:
         raise EntregaInvalidaError(message("tablero.yaml_roto", id=carpeta.name, error=e)) from e
     if not entrega.archivos():
         raise EntregaInvalidaError(message("tablero.sin_archivos", id=carpeta.name))
-    tope = cfg.tope_mb_por_archivo * 2**20
     vistos: set[str] = set()
     for a in entrega.archivos():
         nombre = a.archivo
@@ -88,11 +87,16 @@ def leer(carpeta: Path) -> Entrega:
         ruta = carpeta / nombre
         if not ruta.is_file():
             raise EntregaInvalidaError(message("tablero.falta_archivo", archivo=nombre))
-        if ruta.stat().st_size > tope:
-            raise EntregaInvalidaError(
-                message("tablero.muy_grande", archivo=nombre, mb=cfg.tope_mb_por_archivo)
-            )
+        mb = cfg.tope_mb_descarga if tipo_medio(nombre) == "descarga" else cfg.tope_mb_por_archivo
+        if ruta.stat().st_size > mb * 2**20:
+            raise EntregaInvalidaError(message("tablero.muy_grande", archivo=nombre, mb=mb))
     return entrega
+
+
+def _hora(carpeta: Path, entrega: Entrega) -> int:
+    """Cuándo se hizo la prueba: su archivo más nuevo. Ordena las del mismo día. El
+    `entrega.yaml` no cuenta: corregir un texto no la mueve de lugar."""
+    return max((carpeta / a.archivo).stat().st_mtime_ns for a in entrega.archivos())
 
 
 def leer_todas(base: Path | None = None) -> tuple[list[Entrega], list[Invalida]]:
@@ -109,7 +113,7 @@ def leer_todas(base: Path | None = None) -> tuple[list[Entrega], list[Invalida]]
             entregas.append(leer(carpeta))
         except EntregaInvalidaError as e:
             invalidas.append(Invalida(carpeta.name, str(e)))
-    entregas.sort(key=lambda e: (e.fecha, e.id), reverse=True)
+    entregas.sort(key=lambda e: (e.fecha, _hora(base / e.id, e), e.id), reverse=True)
     return entregas, invalidas
 
 

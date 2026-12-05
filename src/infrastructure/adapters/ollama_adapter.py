@@ -69,6 +69,10 @@ class OllamaAdapter:
             # Spec-530: Ollama restringe la salida al esquema (structured outputs).
             payload["format"] = response_schema
 
+        if "think" in role_cfg:
+            # Spec-840: los modelos que piensan (qwen3-vl) gastan el num_predict pensando.
+            payload["think"] = bool(role_cfg["think"])
+
         stop_sequences = role_cfg.get("stop", [])
         if stop_sequences:
             payload["stop"] = stop_sequences
@@ -100,4 +104,17 @@ class OllamaAdapter:
 
     async def close(self) -> None:
         """Close connection (no-op for Ollama)."""
+        pass
+
+
+async def descargar_modelo(model: str, host: str | None = None) -> None:
+    """Spec-840: saca el modelo de la VRAM ya (keep_alive 0) para que ComfyUI tenga la GPU.
+
+    Sin Ollama no hay nada que liberar: el error se ignora.
+    """
+    url = (host or settings.ollama_host).rstrip("/") + "/api/generate"
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            await client.post(url, json={"model": model, "keep_alive": 0})
+    except httpx.HTTPError:
         pass

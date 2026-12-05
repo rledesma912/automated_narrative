@@ -1,7 +1,6 @@
 /**
  * Spec-795: una entrega del tablero.
  *
- * - Visor: tocar una imagen la abre grande en un <dialog>; ← → pasan, Esc cierra.
  * - Votar: «Me gusta» / «No va», uno por navegador (D6: la cookie `forge_navegador`); tocar el
  *   propio de nuevo lo saca. «Dejar una nota» abre un campo. Sin nombres (D1).
  * - Sacar: la «×» de una opinión pregunta con ForgeConfirm y la borra.
@@ -19,12 +18,6 @@
   }
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-
-  /** El índice siguiente (o anterior) en el visor, dando la vuelta. */
-  function mover(i, paso, total) {
-    if (!total) return 0;
-    return (((i + paso) % total) + total) % total;
-  }
 
   /** D6: el id de este navegador, de la cookie que pone la página (o "" si no hay). */
   function navegador(cookies) {
@@ -46,25 +39,6 @@
     const detalle = () => doc.querySelector("[data-tablero-detalle]");
     const entregaId = () => detalle().dataset.entrega;
     const base = () => `/api/v1/tablero/entregas/${encodeURIComponent(entregaId())}`;
-    let actual = 0;
-
-    // ── visor ──
-    const items = () => Array.from(doc.querySelectorAll("[data-visor-item]"));
-    function mostrar(i) {
-      const lista = items();
-      if (!lista.length) return;
-      actual = mover(i, 0, lista.length);
-      const it = lista[actual];
-      const visor = doc.querySelector("[data-visor]");
-      visor.querySelector("[data-visor-img]").src = it.dataset.src;
-      visor.querySelector("[data-visor-img]").alt = it.dataset.leyenda || "";
-      visor.querySelector("[data-visor-leyenda]").textContent = it.dataset.leyenda || "";
-      const varias = lista.length > 1;
-      visor.querySelector("[data-visor-anterior]").hidden = !varias;
-      visor.querySelector("[data-visor-siguiente]").hidden = !varias;
-      if (!visor.open) visor.showModal();
-    }
-
     // ── opiniones ──
     async function refrescar(archivo) {
       const html = await (await fetch(window.location.href, { headers: { "Cache-Control": "no-store" } })).text();
@@ -107,11 +81,6 @@
     doc.addEventListener("click", (e) => {
       if (!detalle()) return;
       const t = e.target;
-      const item = t.closest("[data-visor-item]");
-      if (item) return mostrar(items().indexOf(item));
-      if (t.closest("[data-visor-anterior]")) return mostrar(actual - 1);
-      if (t.closest("[data-visor-siguiente]")) return mostrar(actual + 1);
-      if (t.closest("[data-visor-cerrar]")) return doc.querySelector("[data-visor]").close();
       const archivoDe = (el) => el.closest("[data-archivo]").dataset.archivo;
       const b = t.closest("[data-opinar]");
       if (b) {
@@ -143,14 +112,7 @@
       e.preventDefault();
       opinar(form.closest("[data-archivo]").dataset.archivo, "nota", form.elements.texto.value);
     });
-
-    doc.addEventListener("keydown", (e) => {
-      const visor = doc.querySelector("[data-visor]");
-      if (!visor || !visor.open) return;
-      if (e.key === "ArrowLeft") mostrar(actual - 1);
-      if (e.key === "ArrowRight") mostrar(actual + 1);
-    });
   }
 
-  return { mover, cuerpoOpinion, navegador, enganchar };
+  return { cuerpoOpinion, navegador, enganchar };
 });

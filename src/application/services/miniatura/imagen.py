@@ -5,6 +5,8 @@ los de la Spec-820 (S0–S2: la luz de Yael, la composición y la guía de la fo
 
 from __future__ import annotations
 
+import random
+
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageStat
 
 from src.application.services.miniatura.arte import Arte, Plantilla
@@ -59,6 +61,13 @@ def oscurecer_escenario(im: Image.Image, arte: Arte) -> Image.Image:
     g, t = arte.escenario.gamma, arte.escenario.techo
     lut = [round(255 * t * (v / 255) ** g) for v in range(256)]
     return im.convert("RGB").point(lut * 3)
+
+
+def lienzo_rgba(im: Image.Image, arte: Arte) -> Image.Image:
+    """Como `lienzo`, pero conserva el alfa (el mismo encuadre que el escenario)."""
+    return ImageOps.fit(
+        im.convert("RGBA"), (arte.lienzo.ancho, arte.lienzo.alto), Image.Resampling.LANCZOS
+    )
 
 
 def lienzo(im: Image.Image, arte: Arte, espejo: bool = False) -> Image.Image:
@@ -224,14 +233,20 @@ def entonar(im: Image.Image, colores, fuerza: float) -> Image.Image:
     return Image.composite(im.convert("RGB"), out, acentos(im))
 
 
-def tenir_figura(im: Image.Image, alfa: Image.Image, colores, fuerza: float) -> Image.Image:
-    """Halloween (C5b): la figura en el tono, el fondo gris, los acentos tal cual."""
-    fondo = ImageOps.grayscale(im).convert("RGB")
+def luz_calida(im: Image.Image, alfa: Image.Image, colores, fuerza: float) -> Image.Image:
+    """Halloween (Spec-860 D2): todo gris; el naranja sale de la luz que hay en la figura (la
+    calabaza) y de lo que ella alumbra."""
+    alfa = alfa.convert("L").resize(im.size)
+    gris = ImageOps.grayscale(im)
     sombras, medios, luces = (tuple(c) for c in colores)
-    tenida = ImageOps.colorize(ImageOps.grayscale(im), black=sombras, mid=medios, white=luces)
-    figura = Image.blend(im.convert("RGB"), tenida, fuerza)
-    figura = Image.composite(im.convert("RGB"), figura, acentos(im))
-    return Image.composite(figura, fondo, alfa.filter(ImageFilter.GaussianBlur(2)))
+    tibio = ImageOps.colorize(gris, black=sombras, mid=medios, white=luces)
+    ac = ImageChops.multiply(acentos(im), alfa.point(lambda v: 255 if v > 128 else 0))
+    cerca = dilatar(ac.point(lambda v: 255 if v > 64 else 0), 12)
+    cerca = cerca.filter(ImageFilter.GaussianBlur(60))
+    cerca = ImageChops.multiply(cerca, alfa).point(lambda v: round(v * fuerza))
+    return Image.composite(
+        im.convert("RGB"), Image.composite(tibio, gris.convert("RGB"), cerca), ac
+    )
 
 
 def colorear(im: Image.Image, alfa: Image.Image, color: str, tono: str, arte: Arte) -> Image.Image:
@@ -240,7 +255,7 @@ def colorear(im: Image.Image, alfa: Image.Image, color: str, tono: str, arte: Ar
         return ImageOps.grayscale(im).convert("RGB")
     t = arte.tonos[tono]
     if t.figura:
-        return tenir_figura(im, alfa, t.colores, t.fuerza)
+        return luz_calida(im, alfa, t.colores, t.fuerza)
     return entonar(desaturar(im, arte.color.tope_desaturado), t.colores, t.fuerza)
 
 
@@ -292,15 +307,37 @@ def con_halo(comp: Image.Image, alfa: Image.Image, ojos_m: Image.Image, arte: Ar
     )
 
 
+def es_clara(figura: Image.Image, arte: Arte) -> bool:
+    """Spec-860: la figura es clara (una máscara blanca, un vestido blanco)."""
+    m = figura.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    hist = figura.convert("RGB").convert("L").histogram(m)
+    total, acum = sum(hist), 0
+    for v, n in enumerate(hist):
+        acum += n
+        if total and acum >= total * 0.75:
+            return v >= arte.luz.clara.desde
+    return False
+
+
 def componer_con_luz(
-    fondo: Image.Image, f: Image.Image, pos: tuple[int, int], alfa: Image.Image, arte: Arte
+    fondo: Image.Image,
+    f: Image.Image,
+    pos: tuple[int, int],
+    alfa: Image.Image,
+    arte: Arte,
+    clara: bool = False,
 ) -> Image.Image:
-    """La composición de partida de la foto única: el fondo con niebla, la figura en silueta,
-    el halo detrás y los ojos."""
+    """La composición de partida de la foto única: el fondo con niebla, la figura en silueta (o
+    en penumbra, si es clara, con sus luces), el halo detrás y los ojos."""
     base = iluminar_fondo(fondo, arte)
     color = Image.new("RGB", base.size)
     color.paste(f.convert("RGB"), pos)
-    comp = Image.composite(silueta(color, arte), base, alfa.filter(ImageFilter.GaussianBlur(1.5)))
+    fig = silueta(color, arte)
+    if clara:
+        k = arte.luz.clara.factor
+        fig = color.convert("L").point(lambda v: round(v * k)).convert("RGB")
+        fig = Image.composite(color, fig, acentos(color))
+    comp = Image.composite(fig, base, alfa.filter(ImageFilter.GaussianBlur(1.5)))
     return con_halo(comp, alfa, ojos(color, alfa, arte), arte)
 
 
@@ -361,21 +398,141 @@ def profundidad(
     return cerca.convert("RGB")
 
 
+# ── Spec-860: siempre de noche y con niebla ───────────────────────────────────────────
+def brillo(im: Image.Image) -> float:
+    return ImageStat.Stat(im.convert("L")).mean[0]
+
+
 def controlar_luz(foto: Image.Image, arte: Arte) -> Image.Image:
-    """Después de la foto: negro y blanco de verdad, y la niebla clara un poco más arriba."""
-    c = arte.luz.control
-    im = ImageOps.autocontrast(lienzo(foto, arte), cutoff=(c.negro, c.blanco), preserve_tone=True)
-    m = (
-        im.convert("L")
-        .filter(ImageFilter.GaussianBlur(30))
-        .point(
-            lambda v: round(
-                255 * min(1.0, max(0.0, (v - c.niebla_desde) / c.niebla_rango)) * c.niebla_fuerza
-            )
+    """Después de la foto: si quedó tan oscura que no se entiende se multiplica (los negros siguen
+    negros); si quedó clara se oscurece con una curva, sin tocar las luces cálidas."""
+    n = arte.luz.noche
+    im = lienzo(foto, arte)
+    k, out = 1.0, im
+    while brillo(out) < n.piso and k < n.ganancia_max:
+        k += 0.05
+        out = im.point(lambda v, k=k: min(255, round(v * k)))
+    if brillo(out) <= n.techo:
+        return out
+    ac, g, clara = acentos(out), 1.0, out
+    while brillo(out) > n.techo and g < n.gamma_max:
+        g += 0.1
+        out = Image.composite(clara, clara.point(lambda v, g=g: round(255 * (v / 255) ** g)), ac)
+    return out
+
+
+def _ruido(tam: tuple[int, int], celda: int, semilla: int, estira: float) -> Image.Image:
+    r = random.Random(semilla)
+    w, h = max(3, round(tam[0] / celda / estira)), max(3, round(tam[1] / celda))
+    im = Image.frombytes("L", (w, h), bytes(r.randrange(256) for _ in range(w * h)))
+    return im.resize(tam, Image.Resampling.BICUBIC)
+
+
+def _jirones(tam: tuple[int, int], semilla: int, estira: float, celdas, corte: int) -> Image.Image:
+    out = Image.new("L", tam)
+    for celda, peso in zip(celdas, (0.5, 0.28, 0.14, 0.08), strict=True):
+        o = _ruido(tam, celda, semilla + celda, estira)
+        out = ImageChops.add(out, o.point(lambda v, p=peso: round(v * p)))
+    return out.point(lambda v: min(255, max(0, round((v - corte) * 2.6))))
+
+
+def bancos_de_niebla(tam: tuple[int, int], semilla: int) -> Image.Image:
+    """Exterior: bancos bajos y anchos, densos abajo y en jirones arriba (máscara)."""
+    n = _jirones(tam, semilla, 2.6, (170, 85, 40, 18), 95)
+    vert = Image.linear_gradient("L").resize(tam)
+    peso = vert.point(lambda v: round(255 * min(1, 0.16 + max(0, v / 255 - 0.38) * 1.5)))
+    piso = vert.point(lambda v: round(255 * max(0, v / 255 - 0.68) * 0.9))
+    bajos = ImageChops.multiply(n.point(lambda v: 90 + v // 2), piso)
+    m = ImageChops.lighter(ImageChops.multiply(n, peso), bajos)
+    return m.filter(ImageFilter.GaussianBlur(4))
+
+
+def contar_figuras(mascara: Image.Image) -> int:
+    """Cuántas figuras grandes separadas hay (tanda 2 del monte: Qwen dibujó dos criaturas)."""
+    m = mascara.convert("L").resize((160, 90)).point(lambda v: 255 if v > 128 else 0)
+    tam = sorted((len(g) for g in _manchas(m)), reverse=True)
+    return sum(t >= tam[0] * 0.25 for t in tam) if tam else 0
+
+
+def ajustar_ventana(im: Image.Image, caja: list[int], arte: Arte) -> list[int]:
+    """La IA a veces marca la ventana con las cortinas y medio cuarto: de una caja ancha queda la
+    franja más clara (de noche, la ventana es lo más claro de ese lado)."""
+    tope = arte.luz.bancos.ventana_ancho
+    if not caja or caja[2] - caja[0] <= tope:
+        return caja
+    g = im.convert("L").filter(ImageFilter.GaussianBlur(8))
+    y0, y1 = (round(caja[k] / 1000 * g.height) for k in (1, 3))
+
+    def claro(x: int) -> float:
+        a, b = (round(v / 1000 * g.width) for v in (x, x + tope))
+        return ImageStat.Stat(g.crop((a, y0, b, max(y0 + 1, y1)))).median[0]
+
+    x = max(range(caja[0], caja[2] - tope + 1, 20), key=claro)
+    return [x, caja[1], x + tope, caja[3]]
+
+
+def niebla_de_ventana(tam: tuple[int, int], caja: list[int] | None, semilla: int) -> Image.Image:
+    """Interior: sale de la ventana (`caja`, de 0 a 1000), cae por el alféizar y se pierde en el
+    piso. Sin caja, solo una capa tenue al ras del piso (máscara)."""
+    w, h = tam
+    d = Image.new("L", tam)
+    p = ImageDraw.Draw(d)
+    if caja:
+        x0, _, x1, y1 = (round(c / 1000 * t) for c, t in zip(caja, (w, h, w, h), strict=True))
+        y0, ancho = round(caja[1] / 1000 * h), max(1, x1 - x0)
+        lado = 1 if x0 + x1 < w else -1  # hacia el lado del cuarto
+        cerca, lejos = (x0, x1) if lado > 0 else (x1, x0)
+        p.rectangle((x0, y0, x1, y1), fill=150)  # afuera: se ve por el vidrio
+        p.polygon(
+            [
+                (cerca, y1 - 0.1 * h),
+                (lejos + lado * 0.12 * ancho, y1 - 0.18 * h),
+                (lejos + lado * 0.8 * ancho, h),
+                (cerca - lado * 0.3 * ancho, h),
+            ],
+            fill=235,
         )
-    )
-    claro = ImageChops.screen(im, Image.new("RGB", im.size, tuple(c.niebla_color)))
-    return Image.composite(claro, im, m)
+        piso = Image.new("L", tam)
+        q = ImageDraw.Draw(piso)
+        for x in range(w):
+            fuera = max(0, (x - lejos) * lado) if (x - cerca) * lado >= 0 else None
+            if fuera is not None:
+                v = max(0.0, 1 - fuera / (2.4 * ancho))
+                q.line((x, round(h * 0.80), x, h), fill=round(190 * v))
+        d = ImageChops.lighter(d, piso)
+    else:
+        p.rectangle((0, round(h * 0.88), w, h), fill=150)
+    d = d.filter(ImageFilter.GaussianBlur(45))
+    t = _jirones(tam, semilla, 1.9, (150, 75, 36, 16), 85).point(lambda v: 60 + round(v * 0.76))
+    return ImageChops.multiply(d, t)
+
+
+def poner_niebla(
+    im: Image.Image,
+    figura: Image.Image,
+    semilla: int,
+    arte: Arte,
+    interior: bool = False,
+    ventana: list[int] | None = None,
+) -> Image.Image:
+    """D5: la niebla detrás de la figura; delante, solo al pie (o un velo, en un interior). Las
+    luces cálidas quedan."""
+    b, tam = arte.luz.bancos, im.size
+    fig = figura.convert("L").resize(tam)
+    if interior:
+        duro = fig.point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(2))
+        m = niebla_de_ventana(tam, ventana, semilla)
+        delante = ImageChops.multiply(m, duro).point(lambda v: round(v * b.velo))
+    else:
+        duro = fig.filter(ImageFilter.GaussianBlur(2))
+        m = bancos_de_niebla(tam, semilla)
+        pie = Image.linear_gradient("L").resize(tam)
+        pie = pie.point(lambda v: round(255 * max(0, v / 255 - 0.72) * 2.4))
+        delante = ImageChops.multiply(bancos_de_niebla(tam, semilla + 500), pie)
+        delante = ImageChops.multiply(delante, duro)
+    m = ImageChops.lighter(ImageChops.multiply(m, ImageOps.invert(duro)), delante)
+    m = ImageChops.subtract(m, acentos(im)).point(lambda v: round(v * b.fuerza))
+    return Image.composite(Image.new("RGB", tam, tuple(b.color)), im.convert("RGB"), m)
 
 
 def despegar(foto: Image.Image, figura: Image.Image, arte: Arte) -> Image.Image:
@@ -404,7 +561,11 @@ def mate(foto: Image.Image, figura: Image.Image, arte: Arte) -> Image.Image:
 
 
 def devolver_ojos(
-    final: Image.Image, comp: Image.Image, figura: Image.Image, arte: Arte
+    final: Image.Image,
+    comp: Image.Image,
+    figura: Image.Image,
+    arte: Arte,
+    color: list[int] | None = None,
 ) -> Image.Image:
     """Si la foto apagó los ojos (ninguna luz cálida dentro de la figura, tanda 15), vuelve el
     brillo de la composición, solo donde la cabeza sigue estando (dentro de la figura de la foto)."""
@@ -415,9 +576,146 @@ def devolver_ojos(
     ojos_comp = ImageChops.multiply(ojos_comp, m)
     if ojos_comp.getbbox() is None:
         return final
-    brillo = Image.new("RGB", final.size, tuple(arte.luz.ojos_color))
+    brillo = Image.new("RGB", final.size, tuple(color or arte.luz.ojos_color))
     halo = dilatar(ojos_comp, 3).filter(ImageFilter.GaussianBlur(3))
     return Image.composite(ImageChops.screen(final, brillo), final, halo)
+
+
+# ── Spec-840 D14 y D15: los ojos rojos y las manchas naranjas ─────────────────────────
+def _manchas(m: Image.Image) -> list[list[tuple[int, int]]]:
+    """Los grupos de pixeles encendidos que se tocan."""
+    px, (w, h) = m.load(), m.size
+    vistos: set[tuple[int, int]] = set()
+    out = []
+    for y in range(h):
+        for x in range(w):
+            if not px[x, y] or (x, y) in vistos:
+                continue
+            pila, grupo = [(x, y)], []
+            vistos.add((x, y))
+            while pila:
+                cx, cy = pila.pop()
+                grupo.append((cx, cy))
+                for n in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= n[0] < w and 0 <= n[1] < h and px[n] and n not in vistos:
+                        vistos.add(n)
+                        pila.append(n)
+            out.append(grupo)
+    return out
+
+
+def _centro(grupo: list[tuple[int, int]]) -> tuple[float, float]:
+    return sum(p[0] for p in grupo) / len(grupo), sum(p[1] for p in grupo) / len(grupo)
+
+
+def _rojo(foto: Image.Image) -> Image.Image:
+    r, g, b = foto.split()
+    return ImageChops.subtract(r, ImageChops.lighter(g, b))
+
+
+def figura_o_composicion(figura: Image.Image, alfa: Image.Image, arte: Arte) -> Image.Image:
+    """D17: si el recorte de la foto casi no coincide con donde va la figura, recortó otra cosa:
+    vale la figura de la composición."""
+    ref = alfa.convert("L").resize(figura.size)
+    duro = ref.point(lambda v: 255 if v > 128 else 0)
+    comun = ImageChops.multiply(duro, figura.point(lambda v: 255 if v > 128 else 0))
+    total = duro.histogram()[255]
+    if total and comun.histogram()[255] / total < arte.retoque.recorte_minimo:
+        return ref
+    return figura
+
+
+def ojos_rojos(
+    foto: Image.Image, comp: Image.Image, figura: Image.Image, arte: Arte
+) -> list[tuple[float, float]]:
+    """D14: dónde quedaron los ojos rojos en la foto (dos como mucho). Cerca de los ojos de la
+    composición; si ella no los tiene, solo lo muy rojo. Si no hay ninguno, no se inventa."""
+    c = arte.retoque.ojos_rojos
+    dentro = dilatar(figura.point(lambda v: 255 if v > 100 else 0), 3)
+    cerca = [_centro(m) for m in _manchas(acentos(comp).point(lambda v: 255 if v > 64 else 0))]
+    rojo = _rojo(foto)
+    px = rojo.load()
+    hallados = []
+    for m in _manchas(
+        ImageChops.multiply(rojo.point(lambda v: 255 if v > c.exceso else 0), dentro)
+    ):
+        x, y = _centro(m)
+        pico = max(px[p] for p in m)
+        # cerca de los ojos de la composición, o muy rojo (la foto mueve la cabeza)
+        fuerte = pico > c.pico or any((x - a) ** 2 + (y - b) ** 2 < c.cerca**2 for a, b in cerca)
+        if 3 <= len(m) <= c.mancha_max:
+            hallados.append((pico, fuerte, (x, y), len(m)))
+    hallados.sort(reverse=True)
+    # primero un par: dos manchas a distancia de ojos, casi a la misma altura y parecidas
+    pares = [
+        (pa + pb - 2 * abs(a[1] - b[1]) - 40 * abs(na - nb) / max(na, nb), a, b)
+        for k, (pa, fa, a, na) in enumerate(hallados)
+        for pb, _, b, nb in hallados[k + 1 :]
+        if fa
+        and c.separacion[0] < abs(a[0] - b[0]) < c.separacion[1]
+        and abs(a[1] - b[1]) < c.desnivel
+        and pb > pa * c.parecido
+    ]
+    out: list[tuple[float, float]] = []
+    if pares:
+        out = list(max(pares)[1:])
+    else:
+        out = [h[2] for h in hallados if h[1] and h[3] <= c.solo_max][:1]
+    return out
+
+
+def _redondeles(tam: tuple[int, int], centros, rx: float, ry: float) -> Image.Image:
+    m = Image.new("L", tam, 0)
+    d = ImageDraw.Draw(m)
+    for x, y in centros:
+        d.ellipse((x - rx, y - ry, x + rx, y + ry), fill=255)
+    return m
+
+
+def encender_ojos(final: Image.Image, foto: Image.Image, centros, arte: Arte) -> Image.Image:
+    """D14: el ojo se copia de la foto, con su forma, sobre la imagen ya coloreada."""
+    c = arte.retoque.ojos_rojos
+    m = _redondeles(final.size, centros, c.radio, c.radio * 0.8)
+    rojo = _rojo(foto).point(lambda v: min(255, int(v * c.ganancia)))
+    luz = Image.merge("RGB", (rojo, rojo.point(lambda v: v // 9), rojo.point(lambda v: v // 11)))
+    brillo = luz.filter(ImageFilter.GaussianBlur(4)).point(lambda v: int(v * 0.9))
+    encendida = ImageChops.screen(ImageChops.screen(final, luz), brillo)
+    return Image.composite(encendida, final, m.filter(ImageFilter.GaussianBlur(3)))
+
+
+def sin_manchas(im: Image.Image, centros) -> Image.Image:
+    """D15: lo cálido lejos de los ojos pasa a gris antes del color, y toma el tono del lugar."""
+    lejos = ImageOps.invert(_redondeles(im.size, centros, 12, 12))
+    m = ImageChops.multiply(acentos(im), lejos).point(lambda v: 255 if v > 8 else 0)
+    m = ImageChops.multiply(dilatar(m, 6), lejos).filter(ImageFilter.GaussianBlur(4))
+    return Image.composite(ImageOps.grayscale(im).convert("RGB"), im, m)
+
+
+def colorear_en_su_lugar(
+    sin_color: Image.Image,
+    figura: Image.Image,
+    foto: Image.Image,
+    comp: Image.Image,
+    color: str,
+    tono: str,
+    ojos_en_rojo: bool,
+    limpiar: bool,
+    arte: Arte,
+) -> Image.Image:
+    """El color de las composiciones de la casilla. En blanco y negro y con Halloween, el de
+    siempre. Solo cambian los ojos y las manchas: el resto queda igual."""
+    out = colorear(sin_color, figura, color, tono, arte)
+    if color == "byn" or arte.tonos[tono].figura:
+        return out
+    foto, comp = foto.convert("RGB").resize(out.size), comp.convert("RGB").resize(out.size)
+    centros = ojos_rojos(foto, comp, figura.resize(out.size), arte) if ojos_en_rojo else []
+    # con ojos rojos que no se encontraron, limpiar podría apagarlos
+    if limpiar and (centros or not ojos_en_rojo):
+        limpia = colorear(sin_manchas(sin_color, centros), figura, color, tono, arte)
+        cambio = ImageChops.difference(limpia, out).convert("L")
+        cambio = dilatar(cambio.point(lambda v: 255 if v > 4 else 0), 4)
+        out = Image.composite(limpia, out, cambio.filter(ImageFilter.GaussianBlur(3)))
+    return encender_ojos(out, foto, centros, arte) if centros else out
 
 
 def contar_ojos(im: Image.Image, lado: int = 320, minimo: int = 2) -> int:
@@ -462,3 +760,88 @@ def medir_luz(im: Image.Image) -> dict[str, int]:
         return 255
 
     return {"media": round(ImageStat.Stat(g).mean[0]), "p5": pc(0.05), "p95": pc(0.95)}
+
+
+# ── Spec-840: la composición de Yael (sus dos bocetos juntos) ──────────────────────
+def figura_del_boceto(boceto: Image.Image, umbral: int = 40) -> Image.Image:
+    """Lo dibujado en un boceto (L): lo que se aparta del color del fondo (la mediana del marco
+    de 4 px) en más de `umbral`. Sirve con fondo gris, blanco o de cualquier color liso."""
+    rgb = boceto.convert("RGB")
+    w, h = rgb.size
+    marco = Image.new("L", (w, h), 255)
+    ImageDraw.Draw(marco).rectangle((4, 4, w - 5, h - 5), fill=0)
+    fondo = tuple(round(v) for v in ImageStat.Stat(rgb, marco).median)
+    dif = ImageChops.difference(rgb, Image.new("RGB", (w, h), fondo)).convert("L")
+    return dif.point(lambda v: 255 if v > umbral else 0)
+
+
+def _cerrar(m: Image.Image, radio: int) -> Image.Image:
+    """Cierra los huecos entre trazos (el contorno dibujado → una mancha llena)."""
+    return erosionar(dilatar(m, radio), radio)
+
+
+def silueta_del_boceto(boceto: Image.Image, arte: Arte) -> Image.Image:
+    """S0d: la silueta de la figura del boceto en el cuadro, un poco más ancha (el pelo)."""
+    e = arte.en_su_lugar
+    tam = (arte.lienzo.ancho, arte.lienzo.alto)
+    m = _cerrar(figura_del_boceto(boceto, e.umbral).resize(tam), 4)
+    return dilatar(m, max(1, round(e.ensanche * tam[1]))).filter(ImageFilter.GaussianBlur(4))
+
+
+def en_su_lugar(
+    figura: Image.Image, boceto: Image.Image, arte: Arte
+) -> tuple[Image.Image, Image.Image]:
+    """D1 + S0d: la pieza donde salió (Qwen ya respeta el lugar del boceto), con el mismo
+    encuadre que el escenario, cortada con la silueta del boceto: lo que la pieza inventó (una
+    pierna que ella no dibujó porque queda detrás de la pared) se va. → (figura RGBA, alfa)."""
+    f = lienzo_rgba(figura, arte)
+    alfa = ImageChops.multiply(f.getchannel("A"), silueta_del_boceto(boceto, arte))
+    f.putalpha(alfa)
+    return f, alfa
+
+
+def guia_bocetos(boceto_fig: Image.Image, boceto_esc: Image.Image, arte: Arte) -> Image.Image:
+    """S0c: la guía de la foto = sus dos bocetos juntos, como líneas blancas sobre negro: las del
+    escenario sin lo que tapa la figura, más el contorno y las líneas de adentro de la figura.
+    La guía de profundidad de la 820 (lo claro lejos) reacomodaba los interiores."""
+    tam = (arte.lienzo.ancho, arte.lienzo.alto)
+    esc = scribble(boceto_esc.convert("RGB").resize(tam)).convert("L")
+    lleno = _cerrar(figura_del_boceto(boceto_fig, arte.en_su_lugar.umbral).resize(tam), 4)
+    esc = ImageChops.subtract(esc, lleno)
+    borde = ImageChops.subtract(dilatar(lleno, 2), lleno)
+    internas = scribble(boceto_fig.convert("RGB").resize(tam)).convert("L")
+    internas = ImageChops.multiply(ImageOps.invert(internas), lleno)
+    internas = internas.point(lambda v: 255 if v > 140 else 0)
+    return ImageChops.lighter(ImageChops.lighter(esc, borde), internas).convert("RGB")
+
+
+def lineas_de_escena(escena: Image.Image, figura: Image.Image) -> Image.Image:
+    """S2d: una escena de Qwen como boceto: sus líneas grandes (achicada y suavizada, sin las
+    texturas, que la foto dibujaba como grabado) sin lo que tapa la figura, más su contorno."""
+    w, h = escena.size
+    cw, ch = max(8, w // 3), max(8, h // 3)
+    chica = escena.convert("L").resize((cw, ch), Image.Resampling.LANCZOS)
+    chica = ImageOps.autocontrast(chica, cutoff=1).filter(ImageFilter.GaussianBlur(1.6))
+    b = ImageOps.autocontrast(chica.filter(ImageFilter.FIND_EDGES), cutoff=1)
+    b = b.point(lambda v: 255 if v > 110 else 0).crop((2, 2, cw - 2, ch - 2)).resize((w, h))
+    b = b.point(lambda v: 255 if v > 100 else 0)
+    lleno = dilatar(figura.convert("L").resize((w, h)).point(lambda v: 255 if v > 128 else 0), 4)
+    b = ImageChops.subtract(b, lleno)
+    borde = ImageChops.subtract(dilatar(lleno, 2), lleno)
+    return ImageChops.lighter(b, borde).convert("RGB")
+
+
+def sobre_gris(figura: Image.Image, gris: int = 128) -> Image.Image:
+    """La pieza con alfa sobre un fondo gris liso (la referencia de la criatura para Qwen)."""
+    f = figura.convert("RGBA")
+    plano = Image.new("RGBA", f.size, (gris, gris, gris, 255))
+    plano.alpha_composite(f)
+    return plano.convert("RGB")
+
+
+def sin_calidos_afuera(im: Image.Image, figura: Image.Image) -> Image.Image:
+    """S1/S2: las luces cálidas solo dentro de la figura (los ojos). Afuera (una lámpara, las que
+    inventa la foto en la pared) pasan a gris, así el color no las respeta como acentos."""
+    m = figura.convert("L").resize(im.size)
+    afuera = ImageChops.multiply(acentos(im), ImageOps.invert(m))
+    return Image.composite(ImageOps.grayscale(im).convert("RGB"), im, dilatar(afuera, 6))

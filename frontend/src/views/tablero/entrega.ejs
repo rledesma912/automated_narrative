@@ -2,7 +2,7 @@
 /*
  * Spec-795: una entrega del tablero. Variables: entrega ({id, titulo, proyecto, proyecto_nombre,
  * fecha, filas [{titulo, archivos}], sueltas}), queMirar (HTML ya escapado, utils/que_mirar.ts).
- * Lo maneja /js/tablero.js (visor, opinar, sacar).
+ * Lo maneja /js/tablero.js (opinar, sacar); el visor, /js/visor.js.
  */
 const fecha = (f) => f.split('-').reverse().join('/');
 %>
@@ -41,16 +41,6 @@ const fecha = (f) => f.split('-').reverse().join('/');
   <% } %>
 </div>
 
-<dialog class="visor-forge" data-visor aria-label="Imagen grande">
-  <figure class="flex flex-col gap-3 h-full">
-    <img data-visor-img alt="" class="flex-1 min-h-0 w-full object-contain">
-    <figcaption class="flex items-center justify-between gap-3">
-      <button type="button" class="btn-forge-outline-sm" data-visor-anterior aria-label="Anterior"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
-      <span class="text-sm text-center flex-1" data-visor-leyenda></span>
-      <button type="button" class="btn-forge-outline-sm" data-visor-siguiente aria-label="Siguiente"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
-      <button type="button" class="btn-forge-outline-sm" data-visor-cerrar aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
-    </figcaption>
-  </figure>
-</dialog>
+<%- include('../partials/visor') %>
 
 <script src="/js/tablero.js?v=<%= locals.assetVersion || '' %>" defer></script>

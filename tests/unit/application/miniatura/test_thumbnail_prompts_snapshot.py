@@ -22,6 +22,7 @@ _INPUT = ThumbnailInput(
         "garras. Que resalte del fondo y parezca hiperrealista."
     ),
     place_description="Un bosque de noche con plantas y pasto, y niebla al fondo.",
+    figure_action="Se asoma detrás de un árbol, agarrado de la corteza.",
 )
 _PASOS = ("personaje", "fotografiar_personaje", "escenario", "fotografiar_escenario")
 
@@ -32,7 +33,10 @@ async def _prompts() -> dict:
         "ia_sistema": texto("ia_sistema"),
         "ia_pedido": textos.pedido(_INPUT),
         # Spec-820 S2: la guía de la IA que escribe la foto única y la foto fija
-        "ia_foto_sistema": texto("ia_foto_sistema"),
+        "ia_foto_sistema": textos.sistema_de_fotos(False),
+        # Spec-840: con la casilla (las tomas fieles y los pedidos de «Parecida»)
+        "ia_foto_sistema_en_su_lugar": textos.sistema_de_fotos(True),
+        "reimaginar_fijo": textos.reimaginar_fijo(txt, "seen from a different angle"),
         "una_foto": textos.foto_fija(txt, detras=False),
         "una_foto_detras": textos.foto_fija(txt, detras=True),
         **{
@@ -53,6 +57,8 @@ async def test_la_ia_recibe_las_dos_descripciones_y_los_bocetos():
     p = await _prompts()
     assert _INPUT.figure_description in p["ia_pedido"]
     assert _INPUT.place_description in p["ia_pedido"]
+    assert _INPUT.figure_action in p["ia_pedido"]  # Spec-840 D5
+    assert "accion:" in p["ia_sistema"]
     for seccion in ("bocetos", "personaje:", "escenario:", "relacion:", "a_medio_ver:", "positivo"):
         assert seccion in p["ia_sistema"], seccion
 

@@ -28,17 +28,104 @@
   }
 
   async function guardar(campo, valor) {
+    if (campo === "title_text" && textoLargo(valor)) return null;
     const resp = await fetch(api(), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [campo]: valor }),
     });
-    return resp.ok ? resp.json() : null;
+    if (!resp.ok) return null;
+    const vista = await resp.json();
+    if (campo === "title_text" && root()) pintarPalabras(vista);
+    return vista;
+  }
+
+  // ── Spec-850: el texto ──────────────────────────────────────────────────────
+  const limpio = (t) => t.trim().split(/\s+/).filter(Boolean).join(" ");
+
+  /** El tope se avisa (no se corta lo que pegó): lo largo no se guarda. */
+  function textoLargo(valor) {
+    const caja = root().querySelector("[data-titulo]");
+    const maximo = Number(caja.dataset.maximo);
+    const largo = valor.trim().length > maximo;
+    const error = caja.querySelector("[data-texto-error]");
+    error.textContent = largo ? `Entran hasta ${maximo} letras: acortalo para que se guarde.` : "";
+    error.classList.toggle("hidden", !largo);
+    caja.querySelector("[data-poner-texto]").disabled =
+      largo || !limpio(valor) || !caja.querySelector("[data-hay-tanda='1']");
+    return largo;
+  }
+
+  /** Las palabras de la frase para tocar, después de guardarla. */
+  function pintarPalabras(vista) {
+    const caja = root().querySelector("[data-titulo]");
+    const { palabras, acento } = vista.titulo;
+    const destino = caja.querySelector("[data-palabras]");
+    destino.replaceChildren(...palabras.map((p, k) => {
+      const label = document.createElement("label");
+      label.className = "opcion-forge opcion-forge--compacta opcion-forge--check";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = String(k);
+      input.className = "peer sr-only";
+      input.setAttribute("data-palabra", "");
+      input.checked = acento.includes(k);
+      const span = document.createElement("span");
+      span.className = "opcion-forge__caja";
+      span.textContent = p;
+      label.append(input, span);
+      return label;
+    }));
+    caja.querySelector("[data-titulo-opciones]").classList.toggle("hidden", !palabras.length);
+    caja.querySelector("[data-texto-largo]").classList.toggle("hidden", palabras.length < 6);
+    const cambio = caja.querySelector("[data-cambio-texto]");
+    const intentado = cambio.dataset.intentado;
+    cambio.classList.toggle("hidden", !intentado || intentado === palabras.join(" "));
+  }
+
+  function recargarEnElTexto() {
+    try { sessionStorage.setItem("forge:miniatura-texto", "1"); } catch (e) { /* sin memoria */ }
+    location.reload();
+  }
+
+  function volverAlTexto() {
+    try {
+      if (!sessionStorage.getItem("forge:miniatura-texto")) return;
+      sessionStorage.removeItem("forge:miniatura-texto");
+    } catch (e) { return; }
+    const caja = root() && root().querySelector("[data-titulo]");
+    if (caja) requestAnimationFrame(() => caja.scrollIntoView());
+  }
+
+  /** Las palabras en color o el color: se guardan y, si el texto ya está puesto, se rehace. */
+  async function cambiarTexto(campo, valor) {
+    await flush();
+    const vista = await guardar(campo, valor);
+    const tanda = vista && vista.batches[vista.batches.length - 1];
+    if (tanda && tanda.titles && tanda.titles.length) recargarEnElTexto();
+  }
+
+  async function pedirTexto(ruta, boton) {
+    const error = root().querySelector("[data-titulo-error]");
+    error.classList.add("hidden");
+    boton.disabled = true;
+    await flush();
+    let msg = "No se pudo poner el texto. Probá de nuevo.";
+    try {
+      const resp = await fetch(`${api()}/titles${ruta}`, { method: "POST" });
+      if (resp.ok) { recargarEnElTexto(); return; }
+      const detalle = (await resp.json()).detail;
+      if (typeof detalle === "string") msg = detalle;
+    } catch (e) { /* sin Core o sin detalle */ }
+    boton.disabled = false;
+    error.textContent = msg;
+    error.classList.remove("hidden");
   }
 
   async function onCampo(el) {
     const campo = el.name;
-    const valor = el.value;
+    // Spec-840: la casilla «Lo dibujé en el lugar donde va» se guarda como sí/no
+    const valor = el.type === "checkbox" ? el.checked : el.value;
     if (campo === "color") {
       const tono = root().querySelector("[data-tono]");
       if (tono) tono.classList.toggle("hidden", valor === "byn");
@@ -131,6 +218,10 @@
       if (!root()) return;
       const el = e.target;
       if (el.matches("[data-subir-boceto]")) subir(el);
+      else if (el.matches("[data-palabra]")) {
+        const elegidas = [...root().querySelectorAll("[data-palabra]:checked")].map((x) => Number(x.value));
+        cambiarTexto("title_accent", elegidas);
+      } else if (el.matches("[data-color-texto]")) cambiarTexto("title_color", el.value);
       else if (el.matches("[data-campo]") && el.type !== "textarea") onCampo(el);
     });
     document.addEventListener("input", (e) => {
@@ -139,6 +230,7 @@
       if (!el.matches("textarea[data-campo]")) return;
       clearTimeout(timers[el.name]);
       pendientes[el.name] = el.value;
+      if (el.name === "title_text") textoLargo(el.value);
       timers[el.name] = setTimeout(() => {
         delete pendientes[el.name];
         guardar(el.name, el.value);
@@ -157,8 +249,13 @@
       if (!root()) return;
       const b = e.target.closest("[data-armar]");
       if (b && !b.disabled) armar(b);
+      const poner = e.target.closest("[data-poner-texto]");
+      if (poner && !poner.disabled) pedirTexto("", poner);
+      const otro = e.target.closest("[data-otro-lugar]");
+      if (otro && !otro.disabled) pedirTexto(`/${otro.dataset.otroLugar}/next`, otro);
     });
     document.addEventListener("htmx:load", reenganchar);
+    document.addEventListener("htmx:load", volverAlTexto);
     // irse de la página justo después de escribir: se guarda igual (keepalive)
     window.addEventListener("pagehide", () => {
       if (!root()) return;
@@ -172,6 +269,6 @@
       }
     });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", reenganchar);
-  else reenganchar();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { reenganchar(); volverAlTexto(); });
+  else { reenganchar(); volverAlTexto(); }
 })();
