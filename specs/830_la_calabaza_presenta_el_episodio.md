@@ -262,6 +262,14 @@ Intro de «El monte prohibido», cinco tomas (medio, cerca, lado, cerca, medio),
   - Un ffmpeg con `apad` sin fin y `-shortest` da «No space left on device» (falso): el audio lleva `apad=whole_dur` y `-t`.
 - **Falta de S2:** que Lucas abra el proyecto y que los chicos opinen del estilo, el reparto y los largos.
 
+### S4 la biblioteca (2026-12-05, `s4_biblioteca.py`) — ESPERA LA ELECCIÓN DE LOS CHICOS
+Sin lo de los chicos (escenario, FX, fuentes): la cripta es la de prueba (`s0v/cripta_11`) y todo se recompone sin GPU cuando llegue la de ellos (pedido del usuario: avanzar con imágenes de prueba).
+- **Poses (8 × 2 semillas, ~31 min):** Qwen-Edit desde la figura de la lámina (`config/personajes/prompts/pose.md`), BiRefNet y compuestas en la cripta por el tamaño de la cabeza **medido en la pose sobre fondo gris** (en la cripta las velas también son naranjas y la caja de la cabeza ocupa todo el ancho). Diseño, ropa, cadena y capa se sostienen. Problemas: en «Secreto» y «Pensativo» **el micrófono tapa la boca** (no sirven para el lipsync); en «De costado» A el micrófono cambia de mano. Tablero `2026-12-05-calabaza-poses`.
+- **Los ojos que se encienden y se apagan (Python, ~10 s):** el violeta solo dentro de la franja de los ojos de la cabeza (si no, se prenden el cuello y los vivos de la capa); la pose tiene que tener los dos ojos violetas (en «Secreto» uno casi no tiene).
+- **Escucha (LTX con silencio, 2 × 4 s, ~3 min):** la boca queda cerrada; loop ida y vuelta de 8 s. De frente casi quieto; de costado gira la cabeza.
+- **Detalles (~8 min):** las velas con Z-Image, bien. El micrófono y los auriculares con Qwen-Edit **no salen como detalle** (hace la cabeza entera y otra cripta, más clara): mejor recortarlos de las poses o de las tomas.
+- Tablero `2026-12-05-calabaza-ojos-escucha-detalles` (también las 3 criptas de prueba).
+
 ## 12. Decisiones de la segunda vuelta (usuario, 2026-12-05)
 7. **La voz 0,12 s antes que el video**, aplicado al armar (en el MP4 y en la pista de la voz del FCPXML), nunca dentro de la toma.
 8. **La boca en tres niveles**, en `config/calabaza/prompts/` (`boca_menos`, `boca_media`, `boca_mas`): menos = calma; **media = la elegida, por defecto**; más = la de antes, sin asentir ni gesticular. El sampler es `euler`; el nivel es por toma.
