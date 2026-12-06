@@ -38,10 +38,18 @@ class ComfyPort(Protocol):
     async def liberar(self) -> None: ...
 
 
-def cargar_workflow(receta: str) -> tuple[dict, dict]:
+class ComfyVideoPort(ComfyPort, Protocol):
+    """Spec-830: lo que el video de la Calabaza necesita (sube audio, baja un video)."""
+
+    async def correr_video(
+        self, receta: str, valores: dict, entradas: dict[str, Path], destino: Path, carpeta: Path
+    ) -> Path: ...
+
+
+def cargar_workflow(receta: str, carpeta: Path = WORKFLOWS) -> tuple[dict, dict]:
     import yaml
 
-    base = WORKFLOWS / receta
+    base = carpeta / receta
     grafo = json.loads((base / "workflow.api.json").read_text(encoding="utf-8"))
     params = yaml.safe_load((base / "params.yaml").read_text(encoding="utf-8"))["params"]
     for nombre, p in params.items():
@@ -87,14 +95,15 @@ class ComfyClient:
         d = (await self._get("/system_stats", timeout=5)).json()["devices"][0]
         return d["vram_free"] / 2**20
 
-    async def subir(self, ruta: Path) -> str:
+    async def subir(self, ruta: Path, subcarpeta: str = "spec790", tipo: str = "image/png") -> str:
         try:
             async with self._http() as h:
                 with ruta.open("rb") as f:
                     r = await h.post(
                         "/upload/image",
-                        files={"image": (f"{uuid.uuid4().hex[:8]}_{ruta.name}", f, "image/png")},
-                        data={"subfolder": "spec790", "overwrite": "true"},
+                        files={"image": (f"{uuid.uuid4().hex[:8]}_{ruta.name}", f, tipo)},
+                        data={"subfolder": subcarpeta, "overwrite": "true"},
+                        timeout=120,  # Spec-830: el audio de una toma tarda más que un boceto
                     )
         except httpx.HTTPError as e:
             raise ComfyError(message("miniatura.sin_comfy"), repr(e)) from None
@@ -175,6 +184,51 @@ class ComfyClient:
                 "filename": im["filename"],
                 "subfolder": im.get("subfolder", ""),
                 "type": im.get("type", "output"),
+            },
+        )
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(r.content)
+        return destino
+
+    async def correr_video(
+        self, receta: str, valores: dict, entradas: dict[str, Path], destino: Path, carpeta: Path
+    ) -> Path:
+        """Spec-830: como `correr`, con la receta de `carpeta`, las entradas de cualquier tipo
+        (imagen y audio) y la primera salida aunque sea un video."""
+        grafo, params = cargar_workflow(receta, carpeta)
+        for nombre, ruta in entradas.items():
+            valores[nombre] = await self.subir(ruta, "spec830", "application/octet-stream")
+        g = llenar(grafo, params, valores)
+        try:
+            async with self._http() as h:
+                r = await h.post("/prompt", json={"prompt": g, "client_id": self.client_id})
+        except httpx.HTTPError as e:
+            raise ComfyError(message("miniatura.sin_comfy"), repr(e)) from None
+        if r.status_code != 200:
+            raise ComfyError(message("miniatura.error_comfy", detalle=receta), r.text[:800])
+        prompt_id = r.json()["prompt_id"]
+        try:
+            hist = await self._esperar(receta, prompt_id)
+        except asyncio.CancelledError:
+            await self.cancelar(prompt_id)
+            raise
+        archivos = [
+            a
+            for out in hist.get("outputs", {}).values()
+            for lista in out.values()
+            if isinstance(lista, list)
+            for a in lista
+            if isinstance(a, dict) and "filename" in a
+        ]
+        if not archivos:
+            raise ComfyError(message("miniatura.error_comfy", detalle=f"{receta}: sin salida"))
+        a = archivos[0]
+        r = await self._get(
+            "/view",
+            params={
+                "filename": a["filename"],
+                "subfolder": a.get("subfolder", ""),
+                "type": a.get("type", "output"),
             },
         )
         destino.parent.mkdir(parents=True, exist_ok=True)
