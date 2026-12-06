@@ -42,6 +42,16 @@ POR_TRAMO = 2
 RECETA, ESCALA_AUDIO = "ltx_boca", 0.93
 FECHA = "2026-12-05"
 DB = RAIZ / "data/dev/stories.db"
+# La pose «Divertido» tiene la boca cerrada: una raya negra larga de punta a punta. LTX la sigue
+# dibujando en la toma (intro 6, outro 6 y 11: las cuatro tomas, Lucas, 2026-12-06). Va «Bienvenida».
+CAMBIO_POSE = {"divertido": "bienvenida"}
+
+
+def plan(cual: str) -> list[dict]:
+    tramos = R.plan(cual)
+    for t in tramos:
+        t["pose"] = CAMBIO_POSE.get(t["pose"], t["pose"])
+    return tramos
 
 
 def entrega_id(cual: str) -> str:
@@ -65,6 +75,11 @@ async def generar(c, cual: str, t: dict, reg: dict, cuantas: int) -> None:
         ff("-ss", f"{t['desde']:.3f}", "-t", f"{s:.3f}", "-i", voz, "-af", f"apad,{FUERTE}",
            "-t", f"{s:.3f}", "-ac", 1, "-ar", A.SR, "-sample_fmt", "s16", guia)
     reg.setdefault(n, {"pose": t["pose"], "plano": t["plano"], "texto": t["texto"], "intentos": {}})
+    if reg[n]["pose"] != t["pose"]:  # cambió la pose: las tomas de antes quedan, pero ya no se muestran
+        for v in reg[n]["intentos"].values():
+            if v["sirve"]:
+                v["sirve"], v["descartada"] = False, f"pose {reg[n]['pose']}: la boca es una raya dibujada"
+        reg[n]["pose"] = t["pose"]
     for semilla in SEMILLAS:
         if sum(1 for v in reg[n]["intentos"].values() if v["sirve"]) >= cuantas:
             return
@@ -84,7 +99,7 @@ async def tomas(cual: str) -> None:
     c = A.ClienteVideo()
     await c.liberar()
     p, reg = registro(cual)
-    for t in R.plan(cual):
+    for t in plan(cual):
         await generar(c, cual, t, reg, POR_TRAMO)
         p.write_text(json.dumps(reg, indent=1, ensure_ascii=False))
     await c.liberar()
@@ -106,7 +121,7 @@ def publicar(cual: str, reemplazar: bool = False) -> None:
     e.mkdir(parents=True, exist_ok=True)
     voz = S3.S2D / f"voz_{cual}" / "master.wav"
     filas = []
-    for t in R.plan(cual):
+    for t in plan(cual):
         n = str(t["n"])
         imgs = []
         for k, semilla in enumerate(candidatas(reg, n)):
@@ -158,7 +173,7 @@ def armar(cual: str, igual: bool = False) -> None:
     d = OUT / cual
     (d / "crudas").mkdir(parents=True, exist_ok=True)
     faltan, rehacer, eleccion = [], [], {}
-    for t in R.plan(cual):
+    for t in plan(cual):
         n = str(t["n"])
         cands = candidatas(reg, n)
         puntos = {s: votos.get(nombre(cual, n, s), {}).get("me_gusta", 0) - votos.get(nombre(cual, n, s), {}).get("no_va", 0)
@@ -181,7 +196,7 @@ def armar(cual: str, igual: bool = False) -> None:
         print("No armo: falta elegir o rehacer tramos (con --igual uso la primera).", flush=True)
         return
     (d / "eleccion.json").write_text(json.dumps(eleccion, indent=1))
-    S3.OUT, S3.plan, S3.cortina_intro = OUT, R.plan, R.cortina_texto
+    S3.OUT, S3.plan, S3.cortina_intro = OUT, plan, R.cortina_texto
     S3.armar(cual)
 
 
@@ -189,7 +204,7 @@ async def otra(cual: str, n: int) -> None:
     c = A.ClienteVideo()
     await c.liberar()
     p, reg = registro(cual)
-    t = next(x for x in R.plan(cual) if x["n"] == n)
+    t = next(x for x in plan(cual) if x["n"] == n)
     await generar(c, cual, t, reg, len(candidatas(reg, str(n))) + 1)
     p.write_text(json.dumps(reg, indent=1, ensure_ascii=False))
     await c.liberar()
@@ -207,7 +222,7 @@ if __name__ == "__main__":
             if paso == "tomas":
                 asyncio.run(tomas(cual))
             elif paso == "publicar":
-                publicar(cual)
+                publicar(cual, reemplazar="--reemplazar" in sys.argv)
             elif paso == "armar":
                 armar(cual, igual="--igual" in sys.argv)
     print("listo en", round(time.time() - t0), "s", flush=True)
