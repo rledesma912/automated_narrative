@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-11-30
 **Tipo:** SDD: arnés de video (audiogen + ComfyUI + Python) dentro del sitio, spikes primero
-**Estado:** PLAN (SPECIFY aprobada por el usuario el 2026-11-30; el PLAN espera OK)
+**Estado:** CONSTRUIDA en dev (2026-12-06): C0–C5 hechos y probados de punta a punta con «El monte prohibido» (intro: voz, 15 tomas en 22 min, armado y descargas). Falta el pase a prod (`make deploy`, con el OK del usuario). Spikes S1–S4 cerrados.
 **Rama:** `feat/spec-830-calabaza-presenta` (desde `development`)
 **Usa:** Spec-610 (el paquete: el texto del intro y el outro, **sin cambios**), Spec-810 (lo aprendido de LTX-2.3), Spec-800 (el cuerpo de la Calabaza), Spec-790 (`ComfyClient`, la espera de GPU, D15), Spec-795 (el tablero), Spec-460 (jobs), `audiogen` (la voz `calabaza`, SDD 170).
 **Aparte:** los reels de los relatos (otro apartado, seguramente sin la Calabaza).
@@ -118,6 +118,7 @@ Debajo del video armado, cada tramo hablado con su número, su plano, la oració
 - **Con el audio no pasa nada:** la voz nunca se regenera; la duración de la toma la fija su tramo, así que la nueva dura lo mismo y el montaje no se corre; el adelanto de D7 se aplica al armar, no dentro de la toma; los cortes caen en los silencios entre oraciones. Lo único que puede cambiar es la pose con que termina la toma (el corte con la siguiente).
 - Lo que no se cambia desde acá: **el texto**. Cambiar lo que dice la Calabaza es el paso de la voz; ahí se rehacen solo las tomas de las oraciones que cambiaron (principio 4).
 - El chequeo sin IA (principio 5) solo saca lo evidente (cuadros negros, la cabeza que no es la de referencia, de espaldas). **Si la boca acompaña la voz lo decide Lucas mirando:** no hay un detector confiable para una boca de calabaza (los que hay son para caras humanas).
+- **Lo que enseñó S3 v3 (2026-12-06):** con dos tomas por tramo Lucas eligió 17 de 20 a la primera; los 3 que no, todos por la pose de entrada («Divertido», boca tallada como una raya), no por la semilla. Así que: (1) **dos tomas alcanzan**; (2) **la pose de entrada tiene que tener la boca abierta** (dientes separados): es una condición de la biblioteca, no algo que Lucas tenga que arreglar; (3) lo que usó fue «esta va» y «ninguna va → otra»: nunca pidió más o menos boca.
 
 ## 6. Dónde vive
 ```
@@ -295,7 +296,7 @@ Todo lo aprobado junto con «El monte prohibido»: la voz y el plan de S2d, las 
 - Visto: en «Señala» de primer plano el micrófono también queda cerca de la boca.
 - **Veredicto del usuario (2026-12-05): «Mejoraron y son utilizables».** Excepciones: en el outro 3 (plano medio, «Quieto») es mejor la de antes, y en el outro 11 la boca tiene **una línea dibujada** (un defecto de la generación). La medición de la boca **no coincidió** con lo que vieron (decía que empeoraba): queda solo como pista, no para elegir. → D20.
 
-### S3 v3, Lucas elige en el tablero (2026-12-05, `s3v3_lucas_elige.py`) — EN CURSO
+### S3 v3, Lucas elige en el tablero (2026-12-05, `s3v3_lucas_elige.py`) — PASA (2026-12-06: intro y outro armados con las tomas de Lucas)
 El puente hasta la §5.2 (propuesta del usuario: «dejar las tomas sueltas y que, cuando Lucas elija, solo reste armar el editable»). Con D16–D18 y D20: dos tomas por tramo con la compuerta; se descarta sola solo la que se corre o se acerca. Cada toma suelta en el tablero (`…-elegi-las-tomas-intro|outro`), 1080p con la voz de su tramo ya 0,12 s antes, una fila por tramo con su texto. Lucas marca «Me gusta» en la que va («No va» en todas = otra toma, `otra <cual> <n>`); `armar` lee las opiniones de esa entrega y arma el zip con las elegidas en V1 (la otra apagada en V2). Las opiniones son anónimas: en esas entradas marca solo Lucas. Lo que se aprenda (si dos alcanzan, qué le falta) entra a la §5.2 antes del PLAN de B.
 
 **Primera vuelta (2026-12-06):** Lucas eligió 17 de 20 tramos con las dos tomas de siempre. Los tres que no (intro 6, outro 6 y 11; las cuatro tomas de cada uno) son **todos de la pose «Divertido»**: su boca es cerrada, una raya negra de punta a punta, y LTX la sigue dibujando aunque hable. Arreglo: «Divertido» sale del plan (`CAMBIO_POSE` → «Bienvenida», boca abierta con dientes); las tomas viejas quedan en el registro marcadas `descartada` y las nuevas usan otras semillas (otro nombre de archivo: los «No va» no se les pegan). **Para la §5.2:** la pose de entrada tiene que tener la boca abierta (dientes separados); una boca tallada como línea no se anima.
@@ -317,3 +318,89 @@ El puente hasta la §5.2 (propuesta del usuario: «dejar las tomas sueltas y que
 18. **Sin primerísimo primer plano** (usuario, 2026-12-05): la toma que se acerca hasta la cara no va; la cámara queda a la misma distancia. Se mide y una toma que se acerca no pasa.
 19. **Cada toma se mide y la que no mueve la boca con la voz se rehace sola** (S3: solo 15 de 40 pasaban): el chequeo deja de solo marcar (corrige D13 y el principio 5). Si con eso no mejora, el plan B es guiar el movimiento con un muñeco en Blender (pendiente de la prueba, §3.1).
 20. **La compuerta del audio abierta, por defecto** (usuario, 2026-12-05, S3c): las tomas habladas usan la receta `ltx_boca` (`AudioTimestepOverride` a 0,93, nodo propio en `custom_nodes/narrative_audio_gate`). Corrige D19: la medición de la boca no decide sola (no coincidió con lo que se ve); lo que sí se descarta solo es la toma que se corre o se acerca. Dos tomas por tramo y elige Lucas (D13). Blender queda para después, si hace falta.
+
+---
+
+## PLAN de construcción (2026-12-06): el sitio, desde la §5.2
+
+Los spikes están cerrados (S1, S2, S3 v3 y S4; falta solo que Lucas abra un zip en su DaVinci, que ya armó desde el tablero). El PLAN B de arriba ordenaba la construcción de afuera hacia adentro (banco → voz → borrador → tomas → montaje). **Se reordena:** primero el camino que hoy hace a mano `s3v3_lucas_elige.py` (voz → plan → tomas → Lucas elige → zip), dentro de «La calabaza». Lo que todavía no tiene material (el banco está vacío: sin FX ni fuentes de los chicos) va después.
+
+### Alcance de este PLAN
+**Entra (C0–C5):** la biblioteca aprobada en el sitio, la voz, el plan, las tomas, **la §5.2** y el armado (MP4 + zip para DaVinci, como el de S3 v3).
+**Queda para después (otro PLAN, cuando haya material):** B1 el banco con registro y licencias, «Lo que lleva» (FX, fuente, transición), «Ver el borrador» / «Otro reparto», el chip en la tarjeta de «Para el video» (Spec-870).
+
+### La §5.2, simplificada con lo de S3 v3
+- **Cada tramo tiene una lista de tomas** (dos al armar). **«Me quedo con esta»** marca una; **«Otra toma»** **suma** una (la siguiente semilla) y no borra nada. Como ninguna se reemplaza, el principio 6 se cumple solo: no hace falta confirmar que se pisa una aprobada. Sí se confirma el gasto de GPU (`ForgeConfirm`, con el tiempo: 2 a 4 min).
+- **«Más boca / Menos boca» sale de este corte** (propuesta): Lucas no lo pidió en 20 tramos, los niveles nunca se probaron con la compuerta del audio (D20) y la familia puso un límite a abrir la boca. Los prompts quedan en `config/calabaza/prompts/` (D8) por si vuelve.
+- **«Armar para DaVinci»** se habilita cuando cada tramo tiene una elegida; la otra va en V2, apagada (como S3 v3). Hasta entonces dice cuántos tramos faltan.
+
+### El objetivo: lo guía Lucas, de punta a punta (usuario, 2026-12-06)
+Ni el usuario ni Claude están en el flujo de un episodio. Lucas hace todo desde «La calabaza»: la voz, las tomas, elegir, pedir otra, armar y descargar. Claude interviene solo para lo que se hace **una vez** (la biblioteca, C0). Por eso:
+
+1. **Todo tramo termina con tomas para elegir.** El job de tomas no deja un tramo vacío: busca dos que no se corran ni se acerquen (hasta 4 semillas) y, si no las encuentra, **muestra igual las mejores** con la nota «se acerca» o «se corre», para que Lucas decida. Si el job se corta (error, recarga, cancelación), lo hecho queda guardado y la pestaña ofrece **«Seguir armando las tomas»**, que hace solo lo que falta. Nunca hay un tramo sin tomas y sin un botón que lo resuelva.
+2. **Si no le sirve ninguna, «Otra toma»** en ese tramo, siempre disponible, las veces que quiera. Cada una suma (no se pierde ninguna) y se puede elegir cualquiera.
+3. **El final queda en la pestaña.** «Armar para DaVinci» (job sin GPU, ~1 min, con el modal) deja en «La calabaza» **el video para mirar ahí mismo**, **«Descargar .mp4»** y **«Descargar para DaVinci»**. No desaparecen: al volver otro día siguen ahí. Si después elige otra toma o cambia el texto, el armado se marca «desactualizado» y el botón dice «Armar de nuevo»; el de antes se puede seguir descargando hasta entonces.
+4. **Cada espera larga con el modal de la IA** (voz, tomas, otra toma, armar), con el tiempo estimado, «esperando la GPU» si Yael está usando la suya, y el resultado en la pestaña al terminar, aunque Lucas haya cerrado la página (es un job, Spec-460).
+5. **Los errores le dicen qué hacer a Lucas, no a un programador:** audiogen o ComfyUI apagados → «La compu de los videos no está lista; avisale a tu papá» (lo único que no puede resolver solo; reiniciar ComfyUI pide `sudo`).
+
+### Cortes
+
+| Corte | Qué | Se ve en dev |
+|---|---|---|
+| **C0 la biblioteca** | Lo aprobado en S4 pasa a `data/banco/calabaza/` (las poses de `elegidas/` sin «Divertido» ni «Costado», la cripta 22, los ojos que se apagan) con un `banco.yaml` mínimo (pieza, de qué se hizo, semilla, aprobada) y un chequeo al arrancar. Montado de solo lectura en los dos compose. La receta `ltx_boca` pasa a `config/calabaza/workflows/` (el `ComfyClient` recibe la carpeta de las recetas). | `make dev-rebuild`; el chequeo da verde |
+| **C1 la voz** | `adapters/audiogen/client.py` (contra la API prd :8020 desde el contenedor; falso para tests) y `calabaza/voz.py`: **un pedido por oración** (ver decisión 2), cada WAV guardado por hash del texto, el master armado en Python con 0,3 s entre oraciones. Job `calabaza_video {cual, paso: voz}` y «Escuchar la voz» con la duración real | «La calabaza» con el audio del intro y el outro |
+| **C2 el plan** | `config/calabaza/plan.yaml` (las reglas de S2d y D16–D18: una toma por oración, partir > 6 s en el silencio del medio, primera en plano medio, tope de 2 medios, sin costado, poses en ronda sin repetir, solo poses con la boca abierta) y `calabaza/plan.py`, Python puro. El estado en `video_script.data.calabaza.{intro,outro}` (hash del texto, de cada oración, el plan) | La lista de tramos con su texto, plano y pose, sin video todavía |
+| **C3 las tomas** | `calabaza/tomas.py`: LTX una por llamada con la receta `ltx_boca`, guía de voz comprimida, hash por toma (audio del tramo + pose + plano + prompt + semilla), descarte solo de la que se corre o se acerca (`escala`), la espera de GPU de la 790 (sacada a un módulo común). Job `calabaza_video {paso: tomas}` (dos por tramo; si se corta, «Seguir armando las tomas» hace solo lo que falta; ningún tramo queda vacío: punto 1 del objetivo) y `{paso: toma, tramo}` (una más). Las tomas en `data/<env>/calabaza/<narrative_id>/{intro,outro}/tomas/` | «Armar las tomas» con el modal de la IA y la cola de GPU |
+| **C4 la §5.2** | Debajo, cada tramo: número, plano, la oración, sus tomas con su tramo de voz (ya 0,12 s antes, D7), «Me quedo con esta» y «Otra toma». Cambia el texto → se dice qué tramos quedaron viejos y cuántas tomas se reusan | Lucas elige en `storymaker.test` en vez del tablero |
+| **C5 el armado** | `calabaza/montaje.py` y `titulos.py` desde S2c/S3 (la cortina con el título letra por letra y el glitch en el intro, los ojos que se apagan en el outro, 1920 × 1080 a 24, la voz en su pista, la elegida en V1 y la otra apagada en V2, FCPXML 1.9 propio). Job `{paso: armar}` (sin GPU, ~1 min). El video para mirar en la pestaña, «Descargar .mp4» y «Descargar para DaVinci», que quedan hasta el próximo armado (y «desactualizado» si cambió una elección o el texto) | Los dos archivos; Lucas los abre |
+| **C6 cierre** | `estimated_seconds` (`calabaza_voz`, `calabaza_tomas` ≈ 26 s × segundos de voz × 2 + 90, `calabaza_armar`), `config/calabaza/README.md`, `CLAUDE.md`, E2E de la pestaña con `FakeComfy` y audiogen falso | `make test`, `make lint`, `make dev-status` |
+
+Cada corte cierra con sus tests (§8, sin «Más/Menos boca»), dev reflejándolo y la URL exacta para mirar (Spec-540 §2.5).
+
+### Decisiones que tomo (salvo que digas otra cosa)
+1. **Sin tabla nueva:** el estado vive en `video_script.data.calabaza` (como dice §6); las tomas, en disco.
+2. **La voz, una oración por pedido a `audiogen`.** El sitio no ve la carpeta de `audiogen` y su API devuelve solo el master. Pidiendo cada oración aparte, el WAV de cada una llega por la API, el reuso por hash sale natural y no hay que tocar `audiogen`. Lo que cuesta: un pedido por oración (~13 por episodio); se mide en C1 y, si tarda mucho más que el pedido único (~40 s el intro), se pasa al plan B: un endpoint chico en `audiogen`, en su SDD.
+3. **Un job `calabaza_video` con `paso`** (`voz | tomas | toma | armar`), un solo job activo por historia como todos (Spec-460). No corre con una miniatura en curso: la espera de GPU lo resuelve.
+4. **Primero en dev** (D3). A prod con `make deploy` cuando Lucas lo apruebe.
+
+### Riesgos
+
+| Riesgo | Qué hacemos |
+|---|---|
+| `audiogen` prd ocupa la GPU cuando arranca LTX (pico 11,5 GB de 12) | C1 mide cuánta VRAM deja libre después de la voz; la espera de GPU no larga LTX sin lugar. Si `audiogen` no la suelta solo, la voz va en un job aparte y las tomas esperan |
+| Un job de tomas largo (~27 min el intro, ~45 el outro) y una recarga de uvicorn en dev lo corta | Las tomas se guardan una por una: al reintentar, se reusan las hechas (hash) |
+| Cambia el texto y se corren las poses en ronda | La pose de cada tramo sale del hash de su texto, no del orden: un tramo que no cambió conserva pose y tomas |
+| `ComfyUI` reiniciado sin el nodo propio de la compuerta | Chequeo de la receta al arrancar el job (como `cargar_workflow`), con un mensaje claro |
+
+### Necesito tu OK para
+1. **Este PLAN** (el reordenamiento y el alcance).
+2. **Sacar «Más boca / Menos boca»** de este corte.
+3. **Copiar la biblioteca aprobada a `data/banco/calabaza/`** (fuera de git) y montarla en los dos compose.
+
+**OK del usuario al PLAN de construcción (2026-12-06), con «Más/Menos boca» afuera y la biblioteca en `data/banco/calabaza/`. Pidió terminar la generación y la UI hoy; la biblioteca se puede cambiar después con lo que traigan los chicos.**
+
+## TASKS (2026-12-06)
+
+Ajustes al llevarlo al código (sin cambiar el PLAN):
+- **El estado en disco, no en `video_script.data`:** `data/<env>/calabaza/<narrative_id>/<intro|outro>/estado.json`, al lado de la voz, las tomas y el armado (el paquete del guion tiene esquema validado y no tiene por qué saber de los videos).
+- **Sin numpy** (sería una dependencia nueva): la energía del audio en Python puro y el glitch con PIL.
+- **La guía de voz de cada toma sale del WAV de su oración**, no del master: una oración que no cambió da la misma guía aunque se corra de lugar, y la toma se reusa (hash).
+
+| # | Tarea | Corte | Verificación |
+|---|---|---|---|
+| T0.1 | Copiar la biblioteca a `data/banco/calabaza/` (poses de entrada 832 × 448 sin «Divertido» ni «Costado», la caja de la cabeza de cada una, la cripta 22, los ojos que se apagan) con `banco.yaml`; `settings.banco_dir`; montarlo de solo lectura en los dos compose | C0 | `make dev-rebuild`, el chequeo de la biblioteca |
+| T0.2 | `config/calabaza/` (`calabaza.yaml`, prompts, receta `workflows/ltx_boca`); `cargar_workflow` con carpeta; `ComfyClient` sube cualquier archivo y baja la primera salida aunque sea video | C0 | unit de la config y del cliente con `FakeComfy` |
+| T0.3 | La espera de GPU de la 790 a un módulo común (`gpu.py`), con la VRAM que pide cada uno | C0 | los tests de miniaturas siguen en verde |
+| T1.1 | `adapters/audiogen/client.py` (un pedido por oración, `[voice=calabaza-grave]`) y un falso para tests | C1 | unit |
+| T1.2 | `calabaza/audio.py` (WAV: duración, energía, silencio del medio, sin numpy) y `calabaza/voz.py` (oraciones, WAV por hash, master con 0,3 s) | C1 | unit: reusa la oración que no cambió |
+| T2.1 | `calabaza/plan.py`: tramos (partir > 6 s en el silencio del medio), plano (primera media, tope de medios) y pose por hash del texto sin repetir la anterior | C2 | unit: topes, sin repetir, determinístico |
+| T3.1 | `calabaza/tomas.py`: guía comprimida, LTX una por llamada, hash, escala, vista con su voz; hasta 4 semillas para tener 2 que sirven y, si no, las mejores con su nota; «Otra toma» suma | C3 | integración con `FakeComfy`: ningún tramo vacío, reusa por hash |
+| T3.2 | Job `calabaza_video {narrative_id, cual, paso: voz \| tomas \| toma \| armar, tramo}`, etapas (`voz`, `esperando_gpu`, `tomas`, `armando`), tiempo estimado por paso | C3 | integración del job; 409 con otro job |
+| T4.1 | API: `GET …/calabaza` (estado de los dos), `PUT …/calabaza/{cual}/tramos/{n}/elegida`, archivos (voz, tomas, mp4, zip) | C4 | integración |
+| T4.2 | UI: «El video de la Calabaza» debajo de cada texto en «La calabaza» (`public/js/calabaza-video.js`): voz, tomas por tramo, «Me quedo con esta», «Otra toma», «Seguir armando», armar y descargar, avisos de texto cambiado | C4 | Vitest + recorrido en dev |
+| T5.1 | `calabaza/montaje.py`: cortina con el título y glitch (PIL), ojos que se apagan, 1920 × 1080 a 24, FCPXML, LEEME, MP4 y zip | C5 | integración: el MP4 dura lo que la línea de tiempo, el FCPXML apunta a las elegidas |
+| T6.1 | `config/calabaza/README.md`, `CLAUDE.md`, `make test`, `make lint`, `make dev-status`; una corrida real en dev con «El monte prohibido» | C6 | todo en verde; URL para Lucas |
+
+### Avance de la construcción (2026-12-06)
+- **C0–C5 hechos** (T0.1–T5.1): la biblioteca en `data/banco/calabaza/` (montada en los dos compose), `config/calabaza/`, la espera de GPU común (`gpu.py`), el cliente de audiogen, voz, plan, tomas, armado, el job `calabaza_video` y la pantalla en «La calabaza» (`calabaza-video.js`). Tests: `tests/integration/test_calabaza_api.py` (Lucas de punta a punta, cambiar una frase rehace solo lo suyo, ningún tramo vacío, errores, el MP4 dura lo que la línea de tiempo), `tests/unit/test_calabaza_plan.py`, `frontend/tests/unit/public/calabaza-video.test.ts`.
+- **Encontrado al construir:** (1) el contenedor no tenía ffmpeg: se sumó a `Dockerfile` y `Dockerfile.dev`; (2) ComfyUI ve ~10,4 GB libres con el escritorio prendido: la espera de GPU pide 9 500 MB, como las miniaturas; (3) la voz por oración tarda casi lo mismo que el pedido único (intro 62 s contra ~40 s con el modelo dormido; outro 77 contra ~72): queda el plan A, sin tocar audiogen; (4) la banda de generación mostraba el job como si se escribiera el relato: sale de la banda, como el guion y las miniaturas; (5) si ninguna toma sirve y Lucas pide otra, la nueva no tiene que desplazar a las que ya veía: lo que se muestra solo suma.
