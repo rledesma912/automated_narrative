@@ -15,6 +15,7 @@ from src.messages import message
 from src.presentation.routers import (
     authoring_router,
     beat_router,
+    calabaza_router,
     catalog_router,
     events_router,
     job_router,
@@ -66,6 +67,7 @@ app.include_router(catalog_router, prefix="/api/v1")
 app.include_router(authoring_router, prefix="/api/v1")
 app.include_router(video_router, prefix="/api/v1")
 app.include_router(thumbnail_router, prefix="/api/v1")
+app.include_router(calabaza_router, prefix="/api/v1")  # Spec-830
 # Spec-795: el tablero es para prototipos y pruebas; vive solo en dev (`TABLERO=on` lo prende igual).
 if settings.env == "dev" or os.getenv("TABLERO") == "on":
     app.include_router(tablero_router, prefix="/api/v1")

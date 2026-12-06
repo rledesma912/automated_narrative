@@ -157,6 +157,45 @@ PERMITIDOS: dict[tuple[str, str], str] = {
     ("src/presentation/routers/narrative_router.py", "Error al generar narrativa"): "500 técnico",
     ("src/presentation/routers/narrative_router.py", "ID de narrativa inválido"): "422 técnico",
     ("src/presentation/routers/video_router.py", "ID de narrativa inválido"): "400 técnico",
+    # Spec-830: el video de la Calabaza (errores técnicos de archivos y el FCPXML de DaVinci).
+    ("src/presentation/routers/calabaza_router.py", "ID de narrativa inválido"): "400 técnico",
+    ("src/application/services/calabaza/audio.py", "{…}: otro formato de audio"): "error técnico",
+    (
+        "src/application/services/calabaza/audio.py",
+        "{…}: se espera PCM de 16 bits",
+    ): "error técnico",
+    (
+        "src/application/services/calabaza/montaje.py",
+        "ffmpeg: no se pudo escribir {…}",
+    ): "error técnico",
+    (
+        "src/application/services/calabaza/montaje.py",
+        '<?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE fcpxml> <fc',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        '<asset id="{…}" name="{…}" start="0s" duration="{…}/{…}s" {…',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        '<asset-clip ref="{…}" lane="-1" name="voz_calabaza" offset="',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        '<asset-clip ref="{…}" lane="1" name="{…}" offset="{…}/{…}s" ',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        '<asset-clip ref="{…}" name="{…}" offset="{…}/{…}s" start="0s',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        'hasVideo="0" hasAudio="1" audioSources="1" audioChannels="2"',
+    ): "FCPXML (formato)",
+    (
+        "src/application/services/calabaza/montaje.py",
+        'hasVideo="1" hasAudio="0" format="r1"',
+    ): "FCPXML (formato)",
     ("src/presentation/routers/narrative_router.py", "ID de plantilla inválido"): "422 técnico",
     (
         "src/presentation/routers/narrative_router.py",

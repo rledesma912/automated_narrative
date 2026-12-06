@@ -299,6 +299,7 @@
       <textarea id="calabaza-${k}" class="prose-forge w-full min-h-[8rem] overflow-hidden rounded-lg border border-forge-border bg-forge-bg px-4 py-3" data-calabaza="${k}">${esc(texto)}</textarea>
       <span class="text-xs text-forge-muted tabular-nums" data-calabaza-dato="${k}">${T.palabras(texto)} palabras · ≈ ${seg(texto)} s</span>
       ${extra || ""}
+      <div data-calabaza-video="${k}"></div>
     </section>`;
   }
 
@@ -308,7 +309,7 @@
       : `<p class="text-xs text-forge-muted">El pedido de like y suscripción va aparte, igual en todos los episodios; todavía no está cargado.</p>`;
     $('[data-panel="calabaza"]').innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="pista-forge"><i data-lucide="info"></i><span>Lo que dice la calabaza. Se pega tal cual en ElevenLabs: sin etiquetas ni marcas.</span></p>
+        <p class="pista-forge"><i data-lucide="info"></i><span>Lo que dice la calabaza. Debajo de cada texto se arma su video, con su voz.</span></p>
         <a class="btn-forge-sm" hx-boost="false" download href="${API}/generated-narratives/${page.narrativeId}/video-script/calabaza.txt" data-bajar-txt><i data-lucide="download" class="w-4 h-4"></i> Descargar .txt</a>
       </div>
       <div class="flex flex-col gap-4 max-w-3xl">
@@ -317,6 +318,7 @@
         ${cajaCalabaza("outro", "Outro", "Un chiste sobre lo que pasó y una última frase inquietante. Termina en «Buenas noches».", cierre)}
       </div>`;
     $$("[data-calabaza]").forEach(alto);
+    if (window.ForgeCalabazaVideo) window.ForgeCalabazaVideo.render(); // Spec-830: el video de la Calabaza
   }
 
   function alto(area) {
@@ -605,6 +607,7 @@
     };
     renderAvisos();
     renderResumen();
+    if (window.ForgeCalabazaVideo) window.ForgeCalabazaVideo.render(); // Spec-830: se reengancha a un job en curso
     const pedida = location.hash.replace("#", "");
     mostrar(["guion", "calabaza", "mapa"].includes(pedida) ? pedida : "guion");
   }
