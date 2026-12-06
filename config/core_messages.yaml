@@ -151,6 +151,10 @@ stage:
   personaje: "Armando el personaje desde el boceto…"
   escenario: "Armando el escenario desde el boceto…"
   componiendo: "Armando la miniatura {beat} de {total}…"
+  # Spec-830: el video de la Calabaza.
+  calabaza_voz: "Pidiendo la voz de la Calabaza…"
+  calabaza_tomas: "Haciendo la toma {beat} de {total}…"
+  calabaza_armando: "Armando el video y el paquete para DaVinci…"
 
 tablero:
   # Spec-795: el tablero. Los de la carpeta los lee Claude (CLI y /debug); los de opinar, la página.
@@ -229,3 +233,38 @@ video:
   txt_cierre: "CIERRE (igual en todos los episodios)"
   no_se_pudo_armar: "La IA no pudo armar un guion que cumpla todo ({cantidad} cosas no cumplían). Probá de nuevo."
 
+# Spec-830: el video de la Calabaza (intro y outro), lo que ve Lucas.
+calabaza:
+  sin_audiogen: "La compu de la voz no está lista. Avisale a tu papá."
+  error_audiogen: "La compu de la voz no pudo terminar: {detalle}"
+  sin_comfy: "La compu de los videos no está lista. Avisale a tu papá."
+  error_comfy: "La compu de los videos no pudo terminar: {detalle}"
+  gpu_ocupada: "La compu de los videos está ocupada con otra cosa hace rato. Probá de nuevo más tarde."
+  sin_texto: "La Calabaza no tiene nada para decir en el {cual}: escribilo arriba."
+  sin_paquete: "Este relato todavía no tiene guion para el video: armalo primero."
+  falta_voz: "Primero hay que hacer la voz."
+  texto_cambio: "Cambiaste lo que dice la Calabaza: armá las tomas de nuevo (las que no cambiaron se reusan)."
+  tramo_inexistente: "No hay un tramo {n}."
+  toma_inexistente: "Ese tramo no tiene esa toma."
+  faltan_elegir: "Falta elegir la toma de {cantidad} tramos."
+  falta_biblioteca: "Falta la biblioteca de la Calabaza ({detalle}). Avisale a tu papá."
+  cual_invalido: "Tiene que ser «intro» u «outro»."
+  paso_invalido: "No sé hacer ese paso: {paso}."
+  falta_tramo: "Falta decir de qué tramo es la toma nueva."
+  sin_armado: "Todavía no se armó el video."
+  leeme: |
+    El {cual} de «{titulo}», para DaVinci Resolve ({ancho} × {alto}, {fps} cuadros).
+
+    1. Descomprimí todo en una carpeta (dejá «archivos» al lado del .fcpxml).
+    2. En DaVinci: Archivo → Importar → Línea de tiempo… y elegí {fcpxml}.
+    3. Si dice que faltan archivos: «Volver a vincular» (Relink) y señalá la carpeta «archivos».
+
+    Qué vas a ver:
+    - V1: {v1}
+    - V2: la otra toma de cada tramo, apagada, encima de la que elegiste. Para cambiarla, activala (o subila a V1).
+    - A1: la voz de la Calabaza entera, aparte: podés mover o cambiar tomas sin tocarla.
+    {extra}
+    También va {mp4} para verlo armado.
+  leeme_v1_intro: "la cortina con el título, el glitch y las tomas que elegiste."
+  leeme_v1_outro: "las tomas que elegiste y los ojos que se apagan."
+  leeme_extra_intro: "- En «archivos» también va titulo_alfa.mov: el título con transparencia, por si lo querés en su pista."

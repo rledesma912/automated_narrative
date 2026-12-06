@@ -39,7 +39,7 @@ const fecha = (f) => f.split('-').reverse().join('/');
               <% if (a.tipo_medio === 'imagen') { %>
                 <img src="<%= a.url %>" alt="<%= a.leyenda %>" loading="lazy" class="h-24 w-auto max-w-[10rem] object-cover rounded-sm border border-forge-border bg-forge-bg">
               <% } else { %>
-                <span class="h-24 w-24 flex items-center justify-center rounded-sm border border-forge-border bg-forge-bg text-forge-muted" title="<%= a.leyenda %>"><i data-lucide="<%= a.tipo_medio === 'audio' ? 'audio-lines' : 'film' %>" class="w-6 h-6"></i></span>
+                <span class="h-24 w-24 flex items-center justify-center rounded-sm border border-forge-border bg-forge-bg text-forge-muted" title="<%= a.leyenda %>"><i data-lucide="<%= { audio: 'audio-lines', descarga: 'file-archive' }[a.tipo_medio] || 'film' %>" class="w-6 h-6"></i></span>
               <% } %>
             <% }) %>
             <% if (e.total_archivos > e.archivos.length) { %>

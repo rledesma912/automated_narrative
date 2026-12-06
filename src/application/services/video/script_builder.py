@@ -137,9 +137,6 @@ class VideoScriptBuilder:
         f = self.templates.fragment
         p = self.config.presentador
         problems = []
-        cierre = p.outro.cierra_con.rstrip(".!… ")
-        if not paquete.outro.strip().rstrip(".!… ").endswith(cierre):
-            problems.append(f("video/problemas/outro_cierre", cierre=p.outro.cierra_con))
         for part, text, rango in (
             ("largo_intro", paquete.intro, p.intro.palabras),
             ("largo_outro", paquete.outro, p.outro.palabras),

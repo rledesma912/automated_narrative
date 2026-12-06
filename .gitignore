@@ -92,6 +92,10 @@ scripts/research/810/**/20??-??-??-*/
 scripts/research/810/audio/
 scripts/research/810/v3/viejo/
 scripts/research/820/**/salidas/
+# Spec-830: salidas de los spikes del intro y el outro (voz de la calabaza, tomas)
+scripts/research/830/**/salidas/
+scripts/research/830/salidas/
+
 # Spec-840: salidas de los spikes de la composición de Yael
 scripts/research/840/**/salidas/
 scripts/research/840/salidas/

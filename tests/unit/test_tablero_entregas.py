@@ -121,6 +121,20 @@ def test_tipo_medio():
     assert tipo_medio("voz.MP3") == "audio"
     assert tipo_medio("clip.mp4") == "video"
     assert tipo_medio("hoja.svg") == "imagen"
+    assert tipo_medio("para_davinci.ZIP") == "descarga"  # se baja, no se ve
+
+
+def test_un_zip_tiene_su_propio_tope(tmp_path, monkeypatch):
+    """Un .zip (un proyecto para DaVinci) pasa el tope de las imágenes, pero tiene el suyo."""
+    c = entrega(tmp_path)
+    (c / "proyecto.zip").write_bytes(b"PK" + b"0" * 2000)
+    _yaml(c, imagenes=[{"archivo": "proyecto.zip", "leyenda": "Para DaVinci"}])
+    monkeypatch.setattr(tablero_config(), "tope_mb_por_archivo", 0.001)
+    monkeypatch.setattr(tablero_config(), "tope_mb_descarga", 1)
+    assert svc.leer(c).imagenes[0].archivo == "proyecto.zip"
+    monkeypatch.setattr(tablero_config(), "tope_mb_descarga", 0.001)
+    with pytest.raises(svc.EntregaInvalidaError, match="pesa más de 0.001 MB"):
+        svc.leer(c)
 
 
 def test_el_mismo_dia_manda_la_hora_de_las_imagenes_y_no_el_texto(tmp_path):

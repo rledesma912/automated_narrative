@@ -37,6 +37,11 @@ class JobCreateRequest(BaseModel):
     kind: JobKind = JobKind.FULL_GENERATION
     beat: int | None = None
     narrative_id: UUID | None = None
+    # Spec-830: `calabaza_video` → qué video (intro | outro), qué paso (voz | tomas | toma |
+    # armar) y, para «Otra toma», de qué tramo.
+    cual: str | None = None
+    paso: str | None = None
+    tramo: int | None = None
 
 
 class ActTextUpdateRequest(BaseModel):

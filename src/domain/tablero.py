@@ -8,9 +8,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 TipoOpinion = Literal["me_gusta", "no_va", "nota"]
-TipoMedio = Literal["imagen", "audio", "video"]
+TipoMedio = Literal["imagen", "audio", "video", "descarga"]
 
-_MEDIOS: dict[str, TipoMedio] = {"mp3": "audio", "wav": "audio", "mp4": "video"}
+# «descarga»: no se ve en la página, se baja (un .zip con el proyecto para DaVinci).
+_MEDIOS: dict[str, TipoMedio] = {"mp3": "audio", "wav": "audio", "mp4": "video", "zip": "descarga"}
 
 
 def tipo_medio(archivo: str) -> TipoMedio:

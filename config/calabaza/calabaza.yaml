@@ -1,0 +1,52 @@
+# Spec-830: el video de la Calabaza (intro y outro). Lo lee `src/application/services/calabaza/config.py`.
+# Lo aprendido en los spikes (S1–S4, S3 v3) va acá; los textos que lee LTX, en prompts/.
+
+voz:
+  motor: qwen3
+  voz: calabaza-grave        # D15: la de producción de audiogen
+  pausa_s: 0.3               # entre oraciones (lo que deja audiogen entre segmentos, S1)
+  cola_s: {intro: 0.9, outro: 0.4}  # silencio después de la última oración
+  espera_s: 600              # cuánto se espera un pedido a audiogen
+
+plan:
+  tramo_max_s: 6.0           # una toma más larga se aleja: se corta en el silencio del medio (S2d)
+  silencio_min_s: 0.18
+  tope_medio: 2              # el plano medio es el más caro y el que más se aleja
+  medio_cada: 3              # un tramo va en plano medio si su hash lo elige (1 de cada N) y entra en el tope
+  # Las poses salen de la biblioteca (data/banco/calabaza/banco.yaml).
+
+tomas:
+  receta: ltx_boca           # D20: la compuerta del audio
+  escala_audio: 0.93
+  ancho_1: 416               # la primera pasada (LTX dobla en la segunda: 832 × 448)
+  alto_1: 224
+  fps: 24
+  semillas: [11, 23, 37, 53, 71, 89, 101, 113, 127, 131, 137, 149]
+  por_tramo: 2               # D13: dos y elige Lucas
+  intentos: 4                # hasta cuántas semillas para tener las dos que sirven
+  zoom_max: 1.25             # D18: la cabeza no puede crecer más que esto (se acerca o se corre)
+  vram_necesaria_mb: 9500    # LTX-2.3 fp8: pico 11,5 GB de 12 con el escritorio (~1,5 GB); ComfyUI ve ~10,4 GB libres
+  espera_gpu_s: 1800
+  guia_filtro: "highpass=f=80,acompressor=threshold=-30dB:ratio=8:attack=5:release=80:makeup=8,loudnorm=I=-12:TP=-1"
+  guia_hz: 16000
+
+armado:
+  ancho: 1920                # D14: el proyecto de Lucas
+  alto: 1080
+  fps: 24
+  voz_antes_s: 0.12          # D7: la voz un poco antes que el video, al armar
+  fuente: assets/fonts/IBMPlexMono-Medium.ttf
+  arriba: "La Calabaza de la Cripta presenta"
+  por_letra_s: 0.09
+  leer_titulo_s: 0.6         # D17: para leerlo después de la última letra, y enseguida el glitch
+  glitch_cuadros: 10
+  oscurecer_cripta: 0.7
+
+# Lo que tarda cada paso (Spec-510), hasta que haya historial.
+estimado:
+  voz_base_s: 20
+  voz_por_palabra_s: 0.6
+  toma_base_s: 5 
+  toma_por_segundo_s: 26     # S3: ~26 s de GPU por segundo de toma
+  carga_modelo_s: 150
+  armar_s: 60

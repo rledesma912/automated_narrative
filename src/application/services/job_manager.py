@@ -118,6 +118,8 @@ class JobManager:
             **(params or {}),
             "structure": structure,  # Spec-650: la estimación se separa por largo
             **await self._estimate_params(kind, structure),
+            # Spec-830: un job que sabe cuánto va a tardar (el video de la Calabaza) lo trae.
+            **{k: v for k, v in (params or {}).items() if k == "estimated_seconds"},
         }
         async with self._lock:
             active = await self._jobs.get_active_for_story(story.id)

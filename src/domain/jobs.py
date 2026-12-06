@@ -27,6 +27,8 @@ class JobKind(str, Enum):
     VIDEO_SCRIPT = "video_script"
     # Spec-790: las 4 miniaturas para YouTube.
     THUMBNAIL_BUILD = "thumbnail_build"
+    # Spec-830: el video de la Calabaza (la voz, las tomas, una toma más o el armado).
+    CALABAZA_VIDEO = "calabaza_video"
 
 
 class JobStatus(str, Enum):
@@ -61,6 +63,10 @@ class JobStage(str, Enum):
     PERSONAJE = "personaje"
     ESCENARIO = "escenario"
     COMPONIENDO = "componiendo"
+    # Spec-830: el video de la Calabaza.
+    CALABAZA_VOZ = "calabaza_voz"
+    CALABAZA_TOMAS = "calabaza_tomas"
+    CALABAZA_ARMANDO = "calabaza_armando"
 
 
 class Job(BaseModel):

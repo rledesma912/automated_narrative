@@ -1,0 +1,68 @@
+flowchart TD
+  classDef yael fill:#fde7c8,stroke:#b46a00,color:#222
+  classDef ia fill:#dbe8ff,stroke:#2b5cb8,color:#222
+  classDef gpu fill:#e5f4e3,stroke:#2f7d32,color:#222
+  classDef py fill:#eeeeee,stroke:#666,color:#222
+  classDef riesgo fill:#ffd9d9,stroke:#c62828,color:#222,stroke-width:2px
+
+  subgraph E["1 · Lo que carga Yael"]
+    BP["Boceto del personaje"]:::yael
+    BE["Boceto del lugar"]:::yael
+    TX["Cómo es · Qué está haciendo · Cómo es el lugar"]:::yael
+  end
+
+  subgraph T["2 · La IA de texto (gemma4 local o GPT): mira los bocetos y ESCRIBE, no dibuja"]
+    SEP["Separar: personaje · escenario cosa por cosa · acción · a medio ver"]:::ia
+    PF["Prompts de foto: fiel y fiel_foto + pedidos a Qwen para las 2 Parecida"]:::riesgo
+  end
+
+  subgraph P["3 · Las piezas (ComfyUI, una tarea por llamada)"]
+    P1["Personaje: Qwen boceto→imagen → Z-Image img2img 0,50 → recortar"]:::gpu
+    P2["Lugar: Qwen boceto→imagen → oscurecer → Z-Image + ControlNet con su boceto → recortar lo importante"]:::gpu
+  end
+
+  BP --> SEP
+  BE --> SEP
+  TX --> SEP
+  SEP -->|"texto del personaje"| P1
+  SEP -->|"texto del escenario"| P2
+  SEP --> PF
+  BP --> PF
+  BE --> PF
+
+  subgraph F["4a · Como la dibujaste (fiel y fiel_foto)"]
+    F1["Python: la figura donde salió, cortada con la silueta de su boceto, sobre el lugar"]:::py
+    F2["Guía = sus 2 bocetos juntos"]:::py
+    F3["Z-Image + ControlNet: redibuja la composición con el prompt de la IA · fiel 0,62/0,60 · fiel_foto 0,80/0,50"]:::riesgo
+  end
+
+  subgraph R["4b · Parecida (otro ángulo / otra pose)"]
+    R1["Qwen reimaginar_escena: lugar + personaje + pedido de la IA → escena nueva (acá se decide tamaño, pose y si entra o sale)"]:::riesgo
+    R2["Recortar la criatura → Z-Image img2img (que parezca foto) → recortar"]:::gpu
+    R3["La IA de texto mira la escena de Qwen y escribe el prompt de la foto"]:::riesgo
+    R4["Guía = las líneas grandes de la escena de Qwen"]:::py
+    R5["Z-Image + ControlNet 0,62/0,60: redibuja la escena con ese prompt"]:::riesgo
+  end
+
+  P1 --> F1
+  P2 --> F1
+  BP --> F2
+  BE --> F2
+  F1 --> F3
+  F2 --> F3
+  PF -->|"prompt fiel / fiel_foto"| F3
+
+  P1 --> R1
+  P2 --> R1
+  PF -->|"pedido a Qwen"| R1
+  R1 --> R2 --> R3
+  R1 --> R4
+  R2 --> R5
+  R3 --> R5
+  R4 --> R5
+
+  subgraph Z["5 · El final (Python)"]
+    Z1["Niveles → recortar la figura en la foto → despegarla → mate → color gris azulado → JPG"]:::py
+  end
+  F3 --> Z1
+  R5 --> Z1

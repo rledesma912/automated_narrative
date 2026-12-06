@@ -99,6 +99,6 @@ class VideoScriptPrompts:
                 fragment("video/paso", numero=i, paso=paso)
                 for i, paso in enumerate(p.outro.forma, start=1)
             ),
-            cierra_con=p.outro.cierra_con,
+            cierre=p.outro.cierre,
             ejemplos="\n".join(fragment("video/ejemplo", texto=e) for e in p.ejemplos_outro),
         )
