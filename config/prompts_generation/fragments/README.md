@@ -110,6 +110,6 @@ empieza con `asistente/planificador/arco`, cómo contó el autor su historia), y
 | `{actos}` | por acto, `video/acto_contexto`: los lugares del acto con « · » (Spec-710; o `video/lugar_vacio`) y, si hay amenaza, `video/amenaza` con la `guide` de su exposición en ese acto |
 | `{calabaza}` | `video/calabaza` con la ficha, la intro, la forma del outro (`video/paso`) y los outros de ejemplo (`video/ejemplo`) |
 | `{pantalla}` | `video/pantalla` con las palabras prohibidas de `config/video/biblia_visual.yaml` |
-| `{reintento}` | vacío, o `video/reintento` con una `video/problema` por cada problema del chequeo (`video/problemas/*`: `bloques_cobertura`, `momentos_cobertura`, `faltan`, `repetidos`, `no_existe`, `acto_inexistente`, `enfasis`, `momentos_cantidad`, `prohibida`, `outro_cierre`, `largo_intro`, `largo_outro`) |
+| `{reintento}` | vacío, o `video/reintento` con una `video/problema` por cada problema del chequeo (`video/problemas/*`: `bloques_cobertura`, `momentos_cobertura`, `faltan`, `repetidos`, `no_existe`, `acto_inexistente`, `enfasis`, `momentos_cantidad`, `prohibida`, `largo_intro`, `largo_outro`) |
 | `{momentos_desde}`, `{momentos_hasta}`, `{transiciones}`, `{ppm}`, `{duracion}`, `{titulo}`, `{presentador}` | `config/video/` y el relato |
 

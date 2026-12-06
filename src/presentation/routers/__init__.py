@@ -2,6 +2,7 @@
 
 from src.presentation.routers.authoring_router import router as authoring_router
 from src.presentation.routers.beat_router import router as beat_router
+from src.presentation.routers.calabaza_router import router as calabaza_router
 from src.presentation.routers.catalog_router import router as catalog_router
 from src.presentation.routers.events_router import router as events_router
 from src.presentation.routers.job_router import router as job_router
@@ -14,6 +15,7 @@ from src.presentation.routers.video_router import router as video_router
 
 __all__ = [
     "authoring_router",
+    "calabaza_router",
     "story_router",
     "beat_router",
     "catalog_router",

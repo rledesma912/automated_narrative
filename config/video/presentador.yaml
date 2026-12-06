@@ -28,7 +28,11 @@ outro:
     - Una pulla sarcástica al público («conozco a algunos de ustedes…»).
     - Un «consejo» de supervivencia que da miedo.
     - Una última frase inquietante.
-  cierra_con: Buenas noches
+  # Spec-830 (usuario, 2026-11-30): el cierre no es obligatorio; cada relato puede despedirse
+  # distinto. Es una guía para la IA, no un chequeo.
+  cierre: >-
+    Cerrá con una despedida corta que vaya con la historia: «Buenas noches» es la de
+    siempre, pero puede ser otra.
 
 # ElevenLabs Multilingual v2 (D15): sin etiquetas entre corchetes; el tono se marca con
 # la puntuación (puntos suspensivos para las pausas, frases cortas para el remate).

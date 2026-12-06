@@ -2,8 +2,6 @@
 
 import uuid
 
-import pytest
-
 from src.application.services import narrative_acts
 from src.application.services.video.config import video_config
 from src.application.services.video.schema import BloqueIA, MomentoIA, PaqueteIA
@@ -123,16 +121,11 @@ def test_prompt_con_una_persona_pero_no_las_negadas():
     ]
 
 
-def test_outro_sin_buenas_noches_y_largos():
+def test_el_outro_puede_cerrar_con_otra_despedida_y_se_chequean_los_largos():
+    # Spec-830: «Buenas noches» ya no es obligatorio; cada relato puede despedirse distinto.
     problems = _builder().check(_paquete(intro="Hola.", outro=OUTRO + " Chau."), ACTS)
-    assert "El outro tiene que terminar con «Buenas noches»." in problems
+    assert not any("Buenas noches" in p for p in problems)
     assert "La intro tiene 1 palabras: tiene que tener entre 50 y 80." in problems
-
-
-@pytest.mark.parametrize("final", ["Buenas noches.", "Buenas noches", "Buenas noches…"])
-def test_el_cierre_admite_la_puntuacion(final):
-    outro = OUTRO.removesuffix("Buenas noches.") + final
-    assert _builder().check(_paquete(outro=outro), ACTS) == []
 
 
 def test_armar_el_paquete():

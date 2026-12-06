@@ -11,3 +11,7 @@ params:
   cuadros:  { node: "15", input: length }    # 8k + 1, a 24 cuadros por segundo
   semilla:  { node: "21", input: noise_seed }
   prefijo:  { node: "38", input: filename_prefix }
+  sigmas_2: { node: "30", input: sigmas }    # la segunda pasada (Spec-830 S1b): cuánto vuelve a generar
+  fuerza_1: { node: "16", input: strength }      # cuánto se aferra la primera pasada a la imagen (0,7)
+  sampler_1: { node: "19", input: sampler_name } # la plantilla oficial usa euler_ancestral_cfg_pp
+  sampler_2: { node: "32", input: sampler_name } # la plantilla oficial usa euler_cfg_pp

@@ -1,0 +1,6 @@
+# S4: lo que eligieron en el tablero (2026-12-05). Lo lee S3.
+cripta: cripta_22
+poses: {bienvenida: 7, secreto: 77, senala: 7, capa: 77, costado: 7, pensativo: 7, divertido: 7, quieto: 7}
+escucha: [quieto, costado]   # se rehacen con la cripta 22
+detalles: {velas: 7, microfono: 77, auriculares: 77}
+ojos: no_va                  # las dos versiones; falta saber qué no va

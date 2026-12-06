@@ -53,7 +53,9 @@ def _prompts() -> dict:
     builder = VideoScriptPrompts(video_config())
     acts = narrative_acts.split(CONTENT)
     system, user = builder.build(_story(), acts)
-    _, retry = builder.build(_story(), acts, ["El outro tiene que terminar con «Buenas noches»."])
+    _, retry = builder.build(
+        _story(), acts, ["La intro tiene 1 palabras: tiene que tener entre 50 y 80."]
+    )
     return {"system": system, "user": user, "user_reintento": retry}
 
 
@@ -85,5 +87,5 @@ def test_el_prompt_trae_todas_sus_secciones():
     ):
         assert seccion in user, seccion
     assert "LA RESPUESTA ANTERIOR TENÍA ESTOS PROBLEMAS" not in user
-    assert "- El outro tiene que terminar con «Buenas noches»." in p["user_reintento"]
+    assert "- La intro tiene 1 palabras: tiene que tener entre 50 y 80." in p["user_reintento"]
     assert "La calabaza de la cripta" in p["system"]

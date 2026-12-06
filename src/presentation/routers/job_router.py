@@ -7,6 +7,8 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
+from src.application.services.calabaza.config import CUALES, biblioteca
+from src.application.services.calabaza.servicio import PASOS
 from src.application.services.event_bus import job_channel
 from src.application.services.job_manager import JobAlreadyActiveError, StructureDisabledError
 from src.application.services.miniatura.arnes import carpeta_de, validar
@@ -21,9 +23,11 @@ from src.infrastructure.database.repositories import (
     SQLJobRepository,
     SQLStoryRepository,
     SQLThumbnailRepository,
+    SQLVideoScriptRepository,
 )
 from src.messages import message
 from src.presentation.authoring_jobs import AUTHORING_KINDS, submit_authoring
+from src.presentation.calabaza_jobs import submit_calabaza
 from src.presentation.generation import submit_full_generation, submit_regenerate_voz
 from src.presentation.runtime import event_bus, job_manager
 from src.presentation.schemas.request import JobCreateRequest
@@ -101,6 +105,19 @@ async def create_job(story_id: str, request: JobCreateRequest):
             return _to_response(await submit_thumbnail(story))
         except JobAlreadyActiveError as exc:
             return _already_active(exc.job_id)
+    if request.kind == JobKind.CALABAZA_VIDEO:
+        # Spec-830: el video de la Calabaza no usa la IA de texto.
+        await _validate_calabaza(story, request)
+        try:
+            return _to_response(
+                await submit_calabaza(
+                    story, request.narrative_id, request.cual, request.paso, request.tramo
+                )
+            )
+        except JobAlreadyActiveError as exc:
+            return _already_active(exc.job_id)
+        except StructureDisabledError as exc:
+            return _structure_disabled(exc)
     if not settings.structure_enabled(story.structure):
         # Spec-740 D3: antes que las validaciones, el motivo de fondo (el largo no se escribe).
         return _structure_disabled(StructureDisabledError(story.structure))
@@ -130,6 +147,25 @@ async def _validate_thumbnail(story) -> None:
         raise HTTPException(status_code=422, detail=message("miniatura.falta_boceto_personaje"))
     try:
         validar(thumb, carpeta_de(str(story.id)))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+async def _validate_calabaza(story, request: JobCreateRequest) -> None:
+    """Spec-830: el video sale del paquete de una versión de esta historia."""
+    await _validate_video_script(story, request)
+    if await SQLVideoScriptRepository().get_by_narrative(request.narrative_id) is None:
+        raise HTTPException(status_code=422, detail=message("calabaza.sin_paquete"))
+    if request.cual not in CUALES:
+        raise HTTPException(status_code=422, detail=message("calabaza.cual_invalido"))
+    if request.paso not in PASOS:
+        raise HTTPException(
+            status_code=422, detail=message("calabaza.paso_invalido", paso=request.paso)
+        )
+    if request.paso == "toma" and request.tramo is None:
+        raise HTTPException(status_code=422, detail=message("calabaza.falta_tramo"))
+    try:
+        biblioteca()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 

@@ -37,7 +37,7 @@ class Intro(BaseModel):
 class Outro(BaseModel):
     palabras: Rango
     forma: list[str] = Field(min_length=1)
-    cierra_con: str
+    cierre: str  # guía para la IA (Spec-830: ya no se exige «Buenas noches»)
 
 
 class Presentador(BaseModel):

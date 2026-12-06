@@ -73,7 +73,7 @@ Un comando en el panel de la variante: **«Armar el guion para el video»**. Una
 - **Salida por bloque de lectura:** `parrafos` (rango de párrafos, **no texto**: el texto sale del relato, así la IA no puede cambiarlo), `indicacion` (una línea: «despacio, casi en susurro»), `enfasis` (palabras que tienen que existir en el bloque), `pausa` (`ninguna` | `corta` | `larga`).
 - **Salida por momento visual** (10–15 por episodio, D9): bloques que cubre, `tipo` (§3.4), `que_se_ve` (una línea en castellano para quien edita), `prompt_imagen` (inglés), `prompt_movimiento` (inglés, solo para animación y video), `transicion`, `sonido`.
 - **Intro y outro de la calabaza** (§3.3).
-- **Chequeos sin IA:** los rangos cubren todos los párrafos, en orden y sin saltos; cada énfasis existe en su bloque; entre 10 y 15 momentos visuales; ningún prompt menciona personas, siluetas ni criaturas (lista de palabras prohibidas en `config/`); el outro termina en «Buenas noches». Si falla, un reintento; si vuelve a fallar, el job falla con un mensaje claro.
+- **Chequeos sin IA:** los rangos cubren todos los párrafos, en orden y sin saltos; cada énfasis existe en su bloque; entre 10 y 15 momentos visuales; ningún prompt menciona personas, siluetas ni criaturas (lista de palabras prohibidas en `config/`); ~~el outro termina en «Buenas noches»~~ (desde la Spec-830, 2026-11-30, es una guía para la IA y no un chequeo: cada relato puede despedirse distinto). Si falla, un reintento; si vuelve a fallar, el job falla con un mensaje claro.
 
 **Duración estimada sin IA:** palabras / ritmo de lectura. Valor inicial **150 palabras por minuto** (lo que midió el TTS de audiogen el 2026-09-30: 2 204 palabras en 14 min 43 s); se calibra con el primer episodio grabado por los chicos. El guion avisa si el episodio pasa de 17 min.
 
@@ -87,7 +87,7 @@ Un comando en el panel de la variante: **«Armar el guion para el video»**. Una
   2. una pulla sarcástica al público («conozco a algunos de ustedes…»);
   3. un «consejo» de supervivencia que da miedo;
   4. una última frase inquietante;
-  5. cierra siempre con **«Buenas noches»**.
+  5. cierra con una despedida corta: **«Buenas noches»** es la de siempre, pero puede ser otra (Spec-830, 2026-11-30; antes era obligatoria).
 
   El pedido de like y suscripción no lo escribe la IA: es un **cierre fijo** igual en todos los episodios (D18).
 - **Formato para ElevenLabs Multilingual v2 (D15):** sin etiquetas entre corchetes; el tono se marca con la puntuación (puntos suspensivos para las pausas, frases cortas para el remate).

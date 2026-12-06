@@ -28,11 +28,13 @@ services:
       - DATABASE_URL=sqlite+aiosqlite:///data/dev/stories.db
       - OLLAMA_HOST=http://host.docker.internal:11434
       - COMFY_URL=http://host.docker.internal:8188  # Spec-790: la compu que hace las imágenes
+      - AUDIOGEN_URL=http://host.docker.internal:8020/api/v1  # Spec-830: la voz de la Calabaza (audiogen prd)
     volumes:
       - ./src:/app/src
       - ./config:/app/config
       - ./assets:/app/assets:ro  # Spec-610: fuentes de los PDF
       - ./data/dev:/app/data/dev
+      - ./data/banco:/app/data/banco:ro  # Spec-830: el banco del canal (uno para dev y prod)
       - ./frontend/public/output_stories:/app/frontend/public/output_stories
     extra_hosts:
       - "host.docker.internal:host-gateway"

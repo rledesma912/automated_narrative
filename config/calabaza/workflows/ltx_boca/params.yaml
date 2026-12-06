@@ -1,0 +1,20 @@
+# Spec-830 (2026-12-05): la receta `ltx` + AudioTimestepOverride (nodo 39, custom_nodes/narrative_audio_gate)
+# entre la LoRA y los dos guías: el modelo ve la máscara del audio en `escala_audio`, no en 0.
+# Spec-810 V2: LTX-2.3 22B fp8 (imagen + audio → video), armado a mano desde la plantilla
+# oficial `video_ltx2_3_ia2v`: dos pasadas (la mitad del tamaño + agrandar ×2 en el latente), LoRA
+# destilada a 0,5, el audio fijo (máscara de ruido en 0), sin el mejorador de prompt de gemma.
+params:
+  imagen:   { node: "13", input: image }
+  audio:    { node: "8",  input: audio }
+  segundos: { node: "9",  input: duration }
+  prompt:   { node: "4",  input: text }
+  ancho_1:  { node: "15", input: width }     # la primera pasada: la mitad del final
+  alto_1:   { node: "15", input: height }
+  cuadros:  { node: "15", input: length }    # 8k + 1, a 24 cuadros por segundo
+  semilla:  { node: "21", input: noise_seed }
+  prefijo:  { node: "38", input: filename_prefix }
+  sigmas_2: { node: "30", input: sigmas }    # la segunda pasada (Spec-830 S1b): cuánto vuelve a generar
+  fuerza_1: { node: "16", input: strength }      # cuánto se aferra la primera pasada a la imagen (0,7)
+  sampler_1: { node: "19", input: sampler_name } # la plantilla oficial usa euler_ancestral_cfg_pp
+  sampler_2: { node: "32", input: sampler_name } # la plantilla oficial usa euler_cfg_pp
+  escala_audio: { node: "39", input: audio_timestep_scale }  # 0 = como `ltx`; 0,93 la recomendada

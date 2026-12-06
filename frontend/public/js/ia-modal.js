@@ -65,6 +65,7 @@
 
   function failed(error) {
     stop();
+    if (state && state.opts.onFail) state.opts.onFail(error); // Spec-830: lo hecho hasta el error queda
     const modal = el();
     $("[data-ia-modal-spinner]", modal).classList.add("hidden");
     $("[data-ia-modal-nota]", modal).classList.add("hidden");

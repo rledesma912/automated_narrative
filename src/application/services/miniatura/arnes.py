@@ -26,7 +26,6 @@ no vuelve a usar la GPU (`recolorear`).
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import random
 import time
@@ -36,6 +35,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from src.application.services.gpu import esperar_gpu
 from src.application.services.miniatura import imagen as im_
 from src.application.services.miniatura import textos as textos_
 from src.application.services.miniatura import titulo
@@ -230,19 +230,15 @@ class Arnes:
 
     # ── la GPU por turnos (D10) ──────────────────────────────────────────────────
     async def esperar_gpu(self) -> AsyncIterator[Etapa]:
-        if self.liberar_llm is not None:
-            await self.liberar_llm()
-        await self.comfy.liberar()
-        inicio = time.monotonic()
-        avisado = False
-        while await self.comfy.vram_libre_mb() < VRAM_NECESARIA_MB:
-            if not avisado:
-                avisado = True
-                yield Etapa(JobStage.ESPERANDO_GPU)
-            if time.monotonic() - inicio > ESPERA_GPU_S:
-                raise ComfyError(message("miniatura.gpu_ocupada"))
-            await asyncio.sleep(CADA_S)
-            await self.comfy.liberar()  # ComfyUI descarga sus modelos recién cuando queda libre
+        async for _ in esperar_gpu(
+            self.comfy,
+            VRAM_NECESARIA_MB,
+            ESPERA_GPU_S,
+            lambda: ComfyError(message("miniatura.gpu_ocupada")),
+            self.liberar_llm,
+            CADA_S,
+        ):
+            yield Etapa(JobStage.ESPERANDO_GPU)
 
     # ── las piezas ───────────────────────────────────────────────────────────────
     async def personaje(self, thumb: Thumbnail, semilla: int, desc: str) -> Path:

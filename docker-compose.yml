@@ -13,8 +13,10 @@ services:
     environment:
       - OLLAMA_HOST=http://host.docker.internal:11434
       - COMFY_URL=http://host.docker.internal:8188  # Spec-790: la compu que hace las imágenes
+      - AUDIOGEN_URL=http://host.docker.internal:8020/api/v1  # Spec-830: la voz de la Calabaza (audiogen prd)
     volumes:
       - ./data/prod:/app/data/prod                              # SQLite DB en prod
+      - ./data/banco:/app/data/banco:ro                         # Spec-830: el banco del canal
       - ./frontend/public/output_stories/prod:/app/output_stories/prod # Relatos en prod
       # Sin volumen de config/ (Spec-520): prompts y perfiles viajan en la imagen,
       # así prod cambia solo con `make deploy` desde main, no al cambiar de rama.

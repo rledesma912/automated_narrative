@@ -56,6 +56,8 @@ DEFAULT_ESTIMATED_SECONDS = {
     "video_script": 90,
     # Spec-790: las 4 miniaturas (E9: personaje + escenario + 4 fundidos).
     "thumbnail_build": 680,
+    # Spec-830: el video de la Calabaza (cada job trae la suya, según el paso; esta es la base).
+    "calabaza_video": 600,
 }
 
 
@@ -171,6 +173,11 @@ class Settings(BaseSettings):
     # (vacío = `miniaturas/` al lado de la base de datos: data/dev/ o data/prod/).
     comfy_url: str = "http://localhost:8188"
     miniaturas_dir: str = ""
+    # Spec-830: el banco del canal (uno para dev y prod), dónde se guardan los videos de la
+    # Calabaza (vacío = `calabaza/` al lado de la base de datos) y audiogen (la voz).
+    banco_dir: str = "data/banco"
+    calabaza_dir: str = ""
+    audiogen_url: str = "http://localhost:8020/api/v1"
     # Spec-795: las entregas del tablero (vacío = `tablero/` al lado de la base de datos).
     tablero_dir: str = ""
 
