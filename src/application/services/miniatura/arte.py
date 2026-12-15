@@ -1,7 +1,8 @@
-"""El arte común de las miniaturas: `config/miniatura/arte.yaml` (Spec-790 D6, D17, §10.7).
+"""El arte común de las miniaturas: `config/miniatura/arte.yaml` (Spec-790 D6, D17, Spec-890).
 
-Lo valida un modelo al cargar: 4 plantillas (D21), tonos con 3 colores, el tono por defecto que
-exista. Los prompts de cada paso viven en `config/miniatura/prompts/<paso>.md` (D17).
+Lo valida un modelo al cargar: 4 plantillas (D21) y 4 composiciones, tonos con 3 colores, el tono
+por defecto que exista, las luces (D4) y lo que tapa (P1). Los prompts de cada paso viven en
+`config/miniatura/prompts/<paso>.md` (D17).
 """
 
 from functools import lru_cache
@@ -25,54 +26,22 @@ class Lienzo(BaseModel):
 
 
 class Plantilla(BaseModel):
+    """Sin la casilla: dónde y de qué tamaño va la figura (D21)."""
+
     nombre: str
     cx: float = Field(ge=0, le=1)
     alto: float = Field(gt=0, le=1.5)
     recorte: float = Field(gt=0, le=1)
-    # Spec-820 D3: «respeta» el boceto o lo «reinterpreta» (cuánto cambia la foto única)
-    modo: str = "respeta"
-    fuerza: float | None = Field(default=None, ge=0, le=1)  # pisa la del modo
 
 
 class Composicion(BaseModel):
-    """Spec-840: una de las 4 opciones con la casilla «Lo dibujé en el lugar donde va»."""
+    """Con la casilla «Lo dibujé en el lugar donde va»: su composición, con otra semilla."""
 
     nombre: str
-    modo: str = "respeta"
-    reimaginar: str | None = None  # «Parecida»: la variación que se le pide a Qwen
-    variacion: str = ""  # el pedido sin IA (en inglés)
-
-
-class EnSuLugar(BaseModel):
-    umbral: int = Field(default=40, ge=1, le=255)
-    ensanche: float = Field(default=0.014, ge=0, le=0.1)
-
-
-class Modo(BaseModel):
-    """Spec-820: la pasada única de Z-Image (`foto_controlnet`) sobre la composición."""
-
-    cambio: float = Field(ge=0, le=1)  # denoise
-    fuerza: float = Field(ge=0, le=1)  # el ControlNet con la guía de profundidad
-
-
-class Escenario(BaseModel):
-    gamma: float = 1.6
-    techo: float = 0.75
-    cambio_foto: float = 0.75  # T6.6 (E11i): con el boceto de guía, Z-Image reinterpreta todo
-    guia: float = Field(default=0.6, ge=0, le=1)  # fuerza del ControlNet; a 0,8 vuelven las manchas
 
 
 class PersonajeArte(BaseModel):
     cambio_foto: float = Field(default=0.50, ge=0, le=1)  # E11: Z-Image sobre el personaje
-
-
-class Fundido(BaseModel):
-    dilatacion: float = 0.01
-    borde: int = 16
-    margen: float = 0.12
-    # T6.7 → Spec-820: las plantillas donde la figura escondida va detrás de un tronco (tanda 6:
-    # en el primer plano el tronco le tapaba la cara y en la chica se duplicaba la cabeza)
-    detras_en: list[str] = Field(default_factory=list)
 
 
 class ColorArte(BaseModel):
@@ -85,136 +54,6 @@ class Tono(BaseModel):
     fuerza: float = Field(ge=0, le=1)
     figura: bool = False  # Halloween: el naranja sale de las luces de la figura
     lugares: list[str] = Field(default_factory=list)
-
-
-class Niebla(BaseModel):
-    """S0: lo que ya es claro y difuso del fondo (lo lejano) se vuelve niebla."""
-
-    gris: int = 200
-    desde: int = 30
-    rango: int = 90
-    fuerza: float = 0.85
-    difuminado: int = 40
-    piso_abajo: float = 0.25  # abajo (lo cercano) entra menos niebla
-    oscuro: float = 0.55  # lo que no es niebla se oscurece (troncos cercanos en silueta)
-
-
-class Halo(BaseModel):
-    radio: float = 0.10  # del alto del cuadro
-    difuminado: float = 0.06
-    fuerza: float = 0.75
-    color: Rgb = Field(default_factory=lambda: [232, 236, 240])
-
-
-class Tronco(BaseModel):
-    """S1c: el tronco que tapa a la figura escondida, en proporción a la caja de la figura."""
-
-    centro: float = 0.42
-    ancho: float = 0.36
-    abajo: float = 1.15  # cuánto se ensancha hacia abajo
-    oscuro: list[int] = Field(default_factory=lambda: [22, 58], min_length=2, max_length=2)
-
-
-class Despegar(BaseModel):
-    anillo: float = 0.05
-    difuminado: float = 0.04
-    fuerza: float = 0.6
-    color: Rgb = Field(default_factory=lambda: [90, 95, 100])
-
-
-class Mate(BaseModel):
-    """D7: dentro de la figura las luces se aplastan (salvo los ojos y el borde)."""
-
-    techo: int = 42
-    compresion: float = 0.25
-    nucleo: float = 0.012
-
-
-class Clara(BaseModel):
-    """Spec-860: cuándo una figura es clara y cuánto se oscurece en la composición."""
-
-    desde: int = 75
-    factor: float = 0.55
-
-
-class Noche(BaseModel):
-    """Spec-860: el brillo medio de la foto, siempre de noche y sin perderse."""
-
-    piso: float = 28
-    ganancia_max: float = 2.2
-    techo: float = 38
-    gamma_max: float = 2.6
-    de_dia: float = 70
-
-
-class Bancos(BaseModel):
-    """Spec-860 D5 y D6: la niebla que se ve."""
-
-    fuerza: float = 0.85
-    color: Rgb = Field(default_factory=lambda: [150, 156, 162])
-    velo: float = 0.12
-    ventana_ancho: int = 280  # de 0 a 1000: lo más ancha que puede ser la ventana
-
-
-class Ubicacion(BaseModel):
-    """Spec-840 D18: de la caja de cada cosa (0–1000) a su posición en palabras."""
-
-    izquierda: int = 430
-    derecha: int = 620
-    adelante: int = 950
-    nombres: dict[str, str] = Field(default_factory=dict)
-
-
-class Ventana(BaseModel):
-    """Spec-860 D6: qué cosas del boceto son una ventana."""
-
-    palabra: str = "window"
-    excluye: list[str] = Field(default_factory=list)
-
-
-class OjosRojos(BaseModel):
-    """Spec-840 D14: los ojos rojos que el mate y el color apagan se copian de la foto."""
-
-    radio: int = 9
-    exceso: int = 38  # cuánto más rojo que verde y azul
-    pico: int = 95  # sin ojos en la composición, solo los muy rojos
-    cerca: int = 75
-    mancha_max: int = 1500
-    solo_max: int = 400  # sin par, una mancha grande no es un ojo
-    parecido: float = 0.4  # el segundo ojo, al menos así de rojo que el primero
-    separacion: list[int] = Field(default_factory=lambda: [18, 80])
-    desnivel: int = 28
-    ganancia: float = 2.6
-    color: Rgb = Field(default_factory=lambda: [255, 28, 23])
-
-
-class Retoque(BaseModel):
-    """Spec-840 D14 y D15: qué dice la descripción de los ojos y de lo cálido a propósito."""
-
-    ojos: list[str] = Field(default_factory=list)
-    rojo: list[str] = Field(default_factory=list)
-    recorte_minimo: float = 0.3  # D17: cuánto de la figura tiene que traer el recorte
-    calido: list[str] = Field(default_factory=list)  # con una de estas no se limpian manchas
-    ojos_rojos: OjosRojos = Field(default_factory=OjosRojos)
-
-
-class Luz(BaseModel):
-    """Spec-820: la luz de Yael (figura oscura contra niebla clara, despegada)."""
-
-    niebla: Niebla = Field(default_factory=Niebla)
-    silueta_techo: int = 55
-    silueta_factor: float = 0.3
-    ojos_umbral: int = 170
-    ojos_color: Rgb = Field(default_factory=lambda: [255, 215, 70])
-    halo: Halo = Field(default_factory=Halo)
-    profundidad_gamma: float = 2.2
-    profundidad_anillo: float = 0.07
-    tronco: Tronco = Field(default_factory=Tronco)
-    despegar: Despegar = Field(default_factory=Despegar)
-    mate: Mate = Field(default_factory=Mate)
-    clara: Clara = Field(default_factory=Clara)
-    noche: Noche = Field(default_factory=Noche)
-    bancos: Bancos = Field(default_factory=Bancos)
 
 
 class DisenoTitulo(BaseModel):
@@ -256,28 +95,46 @@ class Titulo(BaseModel):
         return self
 
 
+class OpcionLuz(BaseModel):
+    """Spec-890 D4: una respuesta a «¿De dónde viene la luz?»."""
+
+    nombre: str
+    ayuda: str
+    pedido: str  # en inglés, tal cual al pedido de la foto
+
+
+class ConNiebla(BaseModel):
+    """Spec-890 §13.2: la quinta opción, la primera con un poco de niebla."""
+
+    clave: str
+    nombre: str
+    pedido: str  # en inglés, se suma al de la luz
+
+
+class Tapa(BaseModel):
+    """Spec-890 P1: lo que tapa a la figura (la IA nombra, SAM 3 recorta, la IA elige)."""
+
+    cosas: int = Field(default=10, ge=1, le=20)
+    umbral: float = Field(default=0.4, gt=0, lt=1)
+    votos: int = Field(default=3, ge=1)
+
+
 class Arte(BaseModel):
     lienzo: Lienzo = Field(default_factory=Lienzo)
     plantillas: dict[str, Plantilla]
-    composiciones: dict[str, Composicion] = Field(default_factory=dict)  # Spec-840
-    en_su_lugar: EnSuLugar = Field(default_factory=EnSuLugar)
-    escenario: Escenario = Field(default_factory=Escenario)
+    composiciones: dict[str, Composicion]
+    # Spec-890: los nombres de las opciones de las tandas de antes (se siguen viendo)
+    nombres_viejos: dict[str, str] = Field(default_factory=dict)
     personaje: PersonajeArte = Field(default_factory=PersonajeArte)
-    fundido: Fundido = Field(default_factory=Fundido)
     color: ColorArte = Field(default_factory=ColorArte)
-    modos: dict[str, Modo] = Field(default_factory=dict)
-    luz: Luz = Field(default_factory=Luz)
-    ubicacion: Ubicacion = Field(default_factory=Ubicacion)  # Spec-840
-    ventana: Ventana = Field(default_factory=Ventana)  # Spec-860
-    retoque: Retoque = Field(default_factory=Retoque)  # Spec-840
-    # D8: palabras que, si aparecen en un prompt de la IA, se dibujan (la cámara, una luna que no
-    # está en el lugar). La clave es la palabra; el valor, las del lugar que la permiten.
-    se_dibujan: dict[str, list[str]] = Field(default_factory=dict)
     titulo: Titulo  # Spec-850
+    luces: dict[str, OpcionLuz]  # Spec-890 D4: la primera es la de siempre
+    con_niebla: ConNiebla
+    tapa: Tapa = Field(default_factory=Tapa)  # Spec-890 P1
     tonos: dict[str, Tono]
     tono_por_defecto: str
 
-    @field_validator("plantillas")
+    @field_validator("plantillas", "composiciones")
     @classmethod
     def _cuatro(cls, v: dict) -> dict:
         if len(v) != 4:
@@ -288,33 +145,34 @@ class Arte(BaseModel):
     def _tono(self) -> "Arte":
         if self.tono_por_defecto not in self.tonos:
             raise ValueError(message("miniatura.arte_tono_inexistente", tono=self.tono_por_defecto))
-        for p in [*self.plantillas.values(), *self.composiciones.values()]:
-            if p.modo not in self.modos:
-                raise ValueError(message("miniatura.arte_modo_inexistente", modo=p.modo))
-        if self.composiciones and len(self.composiciones) != 4:
-            raise ValueError(message("miniatura.arte_cuatro_plantillas"))
-        for clave in self.composiciones:
+        for clave in [*self.composiciones, *self.nombres_viejos, self.con_niebla.clave]:
             if clave in self.plantillas:
                 raise ValueError(message("miniatura.arte_clave_repetida", clave=clave))
+        if not self.luces:
+            raise ValueError(message("miniatura.arte_sin_luces"))
         return self
 
+    @property
+    def luz_por_defecto(self) -> str:
+        """Spec-890 D4: la primera de `luces` (la de las miniaturas que no tienen el dato)."""
+        return next(iter(self.luces))
+
+    def luz_valida(self, luz: str) -> str:
+        return luz if luz in self.luces else self.luz_por_defecto
+
     def opciones(self, en_su_lugar: bool) -> dict[str, str]:
-        """Spec-840: las 4 opciones que se arman (clave → nombre en pantalla)."""
-        fuente = self.composiciones if en_su_lugar and self.composiciones else self.plantillas
+        """Las 4 composiciones que se arman (clave → nombre en pantalla), sin la de la niebla."""
+        fuente = self.composiciones if en_su_lugar else self.plantillas
         return {k: v.nombre for k, v in fuente.items()}
 
     def nombres(self) -> dict[str, str]:
-        """Todas las opciones posibles (para la vista y las rutas de las imágenes)."""
-        return {**self.opciones(False), **self.opciones(True)}
-
-    def foto(self, clave: str) -> tuple[float, float]:
-        """Spec-820: (cambio, fuerza) de la pasada única de una plantilla o una composición."""
-        if clave in self.composiciones:
-            m = self.modos[self.composiciones[clave].modo]
-            return m.cambio, m.fuerza
-        p = self.plantillas[clave]
-        m = self.modos[p.modo]
-        return m.cambio, p.fuerza if p.fuerza is not None else m.fuerza
+        """Todas las opciones posibles, también las de antes (la vista y las rutas)."""
+        return {
+            **self.opciones(False),
+            **self.opciones(True),
+            self.con_niebla.clave: self.con_niebla.nombre,
+            **self.nombres_viejos,
+        }
 
     def tono_del_lugar(self, descripcion: str) -> str:
         """D25: el tono que propone el lugar (la primera palabra del catálogo que aparece)."""

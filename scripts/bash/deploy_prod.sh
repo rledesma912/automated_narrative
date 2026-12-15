@@ -71,7 +71,7 @@ esac
 if curl -fsS -m 3 "${COMFY_HOST_URL:-http://localhost:8188}/system_stats" >/dev/null 2>&1; then
   ok "ComfyUI responde (las miniaturas andan)"
 else
-  echo "  ⚠ ComfyUI no responde: el resto anda, pero «Armar las 4» va a avisar que la compu está apagada."
+  echo "  ⚠ ComfyUI no responde: el resto anda, pero «Armar las miniaturas» va a avisar que la compu está apagada."
 fi
 
 if [[ $CHECK_ONLY -eq 1 ]]; then

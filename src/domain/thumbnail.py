@@ -36,6 +36,9 @@ class ThumbnailInput(BaseModel):
     title_text: str = ""
     title_accent: list[int] | None = None
     title_color: str = ""
+    # Spec-890 D4: «¿De dónde viene la luz?» (una clave de `luces` en arte.yaml; una que ya no
+    # existe vale la primera)
+    light: str = "oscuro"
 
 
 class Part(BaseModel):
@@ -47,24 +50,20 @@ class Part(BaseModel):
 
 
 class ImageTexts(BaseModel):
-    """T3.3 (D28): lo que la IA separa de las dos descripciones de Yael, en inglés y en positivo."""
+    """Lo que escribe la IA, en inglés y en positivo (D27). Lo de antes de la Spec-890 (el
+    escenario, la relación, los prompts de la foto) se ignora al leer."""
 
-    personaje: str
-    escenario: str
-    relacion: str = ""
-    a_medio_ver: Literal["no", "poco", "mucho"] = "no"
+    personaje: str = ""
     # Spec-840: lo que hace, en inglés y en positivo (lo que se ve y lo que queda tapado)
     accion: str = ""
-    medido: str = ""  # Spec-840 D18: dónde dibujó cada cosa del lugar
-    # Spec-860: dónde entra la niebla (interior: por la ventana, caja de 0 a 1000)
-    interior: bool = False
-    ventana: list[int] = Field(default_factory=list)
+    # Spec-890: desde dónde se ve el lugar y qué hay (sin luz ni niebla)
+    lugar: str = ""
     input_hash: str = ""
-    # Spec-820 S2: el prompt de la foto única de cada plantilla, escrito por la IA (o el fijo).
-    # Spec-840: con la casilla, el de cada toma fiel y el pedido de cada «Parecida»
-    # (`reimaginar_<variación>`) para reimaginar la escena
-    fotos: dict[str, str] = Field(default_factory=dict)
-    fotos_hash: str = ""
+    # Spec-890 P1: las cosas que nombró la IA en el boceto del lugar (las que SAM encontró) y los
+    # números (desde 1) de las que tapan a la figura
+    cosas: list[str] = Field(default_factory=list)
+    tapan: list[int] = Field(default_factory=list)
+    tapa_hash: str = ""
 
 
 class ThumbnailImage(BaseModel):

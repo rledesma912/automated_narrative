@@ -1,0 +1,5 @@
+# Spec-890 P1, ronda 4: SAM 3.1 recorta una cosa del boceto por su nombre (todas las que haya).
+params:
+  boceto: { node: "2", input: image }
+  texto:  { node: "3", input: text }
+  umbral: { node: "6", input: threshold }

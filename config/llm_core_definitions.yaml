@@ -319,18 +319,13 @@ profiles:
         num_predict: 3000
 
 # ── Filtros de respuesta (transversales a todos los perfiles) ────────────────
-      # Spec-790 T3.3: los prompts de imagen de las miniaturas (JSON). Spec-840: en gemma4:12b
-      # local (mira los bocetos; medido contra GPT, scripts/research/840/informe.md).
-      # Piensa aunque se le pida que no: el num_predict alto deja lugar al JSON. El modelo
-      # deja la GPU antes de cada paso de ComfyUI (`thumbnail_jobs.liberar_llm`).
+      # Spec-890 D1: los textos de la miniatura en GPT (solo texto: las imágenes siguen locales).
+      # Mira los bocetos, escribe el lugar y elige lo que tapa a la figura; gemma4 local
+      # confundía las zonas (P1, rondas 1 y 2).
       miniatura:
-        provider: ollama
-        model: gemma4:12b
-        think: false
-        temperature: 0.3
-        num_ctx: 16384
-        num_predict: 8000
-        stop: []
+        model: gpt-5.6-sol
+        reasoning_effort: none
+        num_predict: 3000
 
 response_filters:
   thinking_tags:
