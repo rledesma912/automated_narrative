@@ -1,0 +1,6 @@
+# Lo único que el código cambia del grafo. Un nodo que no existe falla al cargar.
+params:
+  boceto:  { node: "2", input: image }                # el boceto del lugar
+  texto:   { node: "3", input: text }                 # el nombre de la cosa, en inglés (lo da la IA)
+  umbral:  { node: "6", input: threshold }
+  prefijo: { node: "8", input: filename_prefix }

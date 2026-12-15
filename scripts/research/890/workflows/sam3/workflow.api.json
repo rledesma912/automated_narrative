@@ -1,0 +1,10 @@
+{
+  "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sam3.1_multiplex_fp16.safetensors"}, "_meta": {"title": "SAM 3.1"}},
+  "2": {"class_type": "LoadImage", "inputs": {"image": "x.png"}, "_meta": {"title": "El boceto del lugar"}},
+  "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": "tree trunk"}, "_meta": {"title": "Qué tapa (en inglés)"}},
+  "4": {"class_type": "PrimitiveBoundingBox", "inputs": {"x": 0, "y": 0, "width": 512, "height": 512}, "_meta": {"title": "La caja de la IA"}},
+  "5": {"class_type": "PrimitiveString", "inputs": {"value": "[]"}, "_meta": {"title": "El punto de la IA"}},
+  "6": {"class_type": "SAM3_Detect", "inputs": {"model": ["1", 0], "image": ["2", 0], "threshold": 0.4, "refine_iterations": 2, "individual_masks": false, "conditioning": ["3", 0], "bboxes": ["4", 0], "positive_coords": ["5", 0]}},
+  "7": {"class_type": "MaskToImage", "inputs": {"mask": ["6", 0]}},
+  "8": {"class_type": "SaveImage", "inputs": {"images": ["7", 0], "filename_prefix": "spec890/sam3"}}
+}

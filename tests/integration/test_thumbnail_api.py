@@ -8,6 +8,7 @@ import httpx
 import pytest
 from PIL import Image, ImageDraw
 
+from src.application.services.miniatura.arte import arte
 from src.config import settings
 from src.infrastructure.adapters.mock_llm_adapter import MockLLMAdapter
 from src.infrastructure.database.connection import init_db
@@ -77,6 +78,8 @@ async def test_sin_bocetos_no_arma(client):
         )
     ).json()
     assert vista["tono_propuesto"] == "gris_azul"  # D25: «bosque» (Spec-820 D4)
+    # Con lo cargado pero sin ninguna tanda, la lista no dice «Con miniaturas»
+    assert sid not in (await c.get("/api/v1/thumbnails")).json()["story_ids"]
     resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
     assert resp.status_code == 422
 
@@ -113,6 +116,7 @@ async def test_armar_las_4_y_recolorear(client):
     assert resp.status_code == 202, resp.text
     job = await _wait_job(c, resp.json()["job_id"])
     assert job["status"] == "done", job
+    assert sid in (await c.get("/api/v1/thumbnails")).json()["story_ids"]
 
     vista = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()
     tanda = vista["batches"][-1]
@@ -121,22 +125,32 @@ async def test_armar_las_4_y_recolorear(client):
         "A_izq",
         "C_primer_plano",
         "B_lugar",
+        "con_niebla",
     ]
     assert tanda["tone"] == "gris_azul"
     img = await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/A_der.jpg")
     assert img.status_code == 200
     assert Image.open(io.BytesIO(img.content)).size == (1280, 720)
-    # D15: una llamada por pieza; Spec-820: una foto única y un recorte por opción, sin fundido
-    assert fake.llamadas.count("boceto_a_imagen") == 2
-    assert fake.llamadas.count("foto_img2img") == 1  # el personaje (E11)
-    assert fake.llamadas.count("foto_controlnet") == 1 + 4  # el escenario (T6.6) + las 4 fotos
-    assert fake.llamadas.count("recortar") == 2 + 4  # las piezas + la figura en cada foto
-    # T3.3: la IA separó las descripciones; S2: escribió un prompt por plantilla
+    # Spec-890: la figura (Qwen, la foto y el recorte), lo que tapa (SAM por cada cosa) y una
+    # foto de Klein por opción; nada más
+    assert fake.llamadas.count("boceto_a_imagen") == 1
+    assert fake.llamadas.count("foto_img2img") == 1
+    assert fake.llamadas.count("recortar") == 1
+    assert fake.llamadas.count("sam3_texto") == 2
+    assert fake.llamadas.count("klein_bocetos") == 5
+    assert not {"foto_controlnet", "reimaginar_escena"} & set(fake.llamadas)
     textos = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["texts"]
-    assert textos["personaje"] and textos["escenario"] and textos["input_hash"]
-    assert set(textos["fotos"]) == {"A_der", "A_izq", "C_primer_plano", "B_lugar"}
-    assert all(textos["fotos"].values()) and textos["fotos_hash"]
-    assert set(tanda["luz"]) == set(textos["fotos"])  # la luz de cada opción, registrada
+    assert textos["personaje"] and textos["lugar"] and textos["input_hash"]
+    assert textos["cosas"] == ["tree trunk", "grass"] and textos["tapan"] == [1]
+    assert set(tanda["luz"]) == {"A_der", "A_izq", "C_primer_plano", "B_lugar", "con_niebla"}
+    # el pedido de la foto lleva la luz de siempre y cada opción, otra semilla
+    fotos = [v for r, v in zip(fake.llamadas, fake.valores, strict=True) if r == "klein_bocetos"]
+    assert arte().luces["oscuro"].pedido in fotos[0]["prompt"]
+    assert len({f["semilla"] for f in fotos[:4]}) == 4
+    # §13.2: la quinta es la primera (misma semilla, mismos bocetos) con un poco de niebla
+    assert fotos[4]["semilla"] == fotos[0]["semilla"]
+    assert arte().con_niebla.pedido in fotos[4]["prompt"]
+    assert not any("mist" in f["prompt"] for f in fotos[:4])
 
     # cambiar a blanco y negro recolorea sin GPU
     antes = len(fake.llamadas)
@@ -149,19 +163,22 @@ async def test_armar_las_4_y_recolorear(client):
     r, g, b = im.convert("RGB").getpixel((640, 360))
     assert abs(r - g) <= 2 and abs(g - b) <= 2
 
-    # otra tanda reusa el personaje y el escenario (no cambió nada)
+    # otra tanda con otra luz reusa la figura y lo que tapa (no cambió nada de eso)
+    await c.put(f"/api/v1/stories/{sid}/thumbnail", json={"light": "cerca"})
     resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
     assert (await _wait_job(c, resp.json()["job_id"]))["status"] == "done"
-    assert fake.llamadas.count("boceto_a_imagen") == 2  # reusa las dos piezas
-    assert fake.llamadas.count("foto_img2img") == 1
-    assert fake.llamadas.count("foto_controlnet") == 1 + 4 + 4  # solo las 4 fotos nuevas
+    assert fake.llamadas.count("boceto_a_imagen") == 1
+    assert fake.llamadas.count("sam3_texto") == 2
+    assert fake.llamadas.count("klein_bocetos") == 5 + 5  # solo las fotos nuevas
+    ultima = [v for r, v in zip(fake.llamadas, fake.valores, strict=True) if r == "klein_bocetos"]
+    assert arte().luces["cerca"].pedido in ultima[-2]["prompt"]
+    assert arte().luces["cerca"].pedido in ultima[-1]["prompt"]  # la de la niebla, también
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["texts"] == textos
 
 
-async def test_con_la_casilla_arma_su_composicion_y_dos_parecidas(client):
-    """Spec-840: «Lo dibujé en el lugar donde va» → las 4 composiciones: dos fieles (sin
-    ubicar ni espejar, la guía son sus bocetos) y dos «Parecida» (Qwen reimagina la escena y
-    sigue el mismo camino: foto del personaje, prompt de la IA, foto guiada)."""
+async def test_con_la_casilla_arma_su_composicion_cuatro_veces(client):
+    """Spec-890 D2: con «Lo dibujé en el lugar donde va», su composición tal cual, con cuatro
+    semillas; las tandas de antes conservan sus nombres."""
     c, fake = client
     sid = await _story(c)
     for tipo in ("personaje", "escenario"):
@@ -182,38 +199,28 @@ async def test_con_la_casilla_arma_su_composicion_y_dos_parecidas(client):
         )
     ).json()
     assert vista["input"]["en_su_lugar"] is True
-    assert vista["input"]["figure_action"] == "Está entrando por la ventana."
     nombres = {p["id"]: p["nombre"] for p in vista["plantillas"]}
-    assert nombres["fiel"] == "Como la dibujaste" and "A_der" in nombres
+    assert nombres["dibujo_1"] == "Como la dibujaste 1" and "A_der" in nombres
+    assert nombres["fiel"] == "Como la dibujaste"  # las tandas de antes
 
     resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
     assert resp.status_code == 202, resp.text
     job = await _wait_job(c, resp.json()["job_id"])
     assert job["status"] == "done", job
 
-    vista = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()
-    tanda = vista["batches"][-1]
+    tanda = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()["batches"][-1]
     assert [i["template"] for i in tanda["images"]] == [
-        "fiel",
-        "fiel_foto",
-        "parecida_angulo",
-        "parecida_pose",
+        "dibujo_1",
+        "dibujo_2",
+        "dibujo_3",
+        "dibujo_4",
+        "con_niebla",
     ]
-    img = await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/parecida_pose.jpg")
+    img = await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/dibujo_4.jpg")
     assert img.status_code == 200
     assert Image.open(io.BytesIO(img.content)).size == (1280, 720)
     assert (await c.get(f"/api/v1/stories/{sid}/thumbnail/images/1/otra.jpg")).status_code == 404
-    # las piezas como siempre; por «Parecida»: Qwen, la escena recortada, la criatura
-    # fotografiada y recortada; las 4 fotos guiadas y la figura de cada una
-    assert fake.llamadas.count("reimaginar_escena") == 2
-    assert fake.llamadas.count("boceto_a_imagen") == 2
-    assert fake.llamadas.count("foto_img2img") == 1 + 2
-    assert fake.llamadas.count("foto_controlnet") == 1 + 4
-    assert fake.llamadas.count("recortar") == 2 + 2 * 2 + 4
-    textos = vista["texts"]
-    assert set(textos["fotos"]) == {"fiel", "fiel_foto", "reimaginar_angulo", "reimaginar_pose"}
-    assert "accion" in textos
-
+    assert fake.llamadas.count("klein_bocetos") == 5
     # sin la casilla vuelven las plantillas
     await c.put(f"/api/v1/stories/{sid}/thumbnail", json={"en_su_lugar": False})
     resp = await c.post(f"/api/v1/stories/{sid}/jobs", json={"kind": "thumbnail_build"})
@@ -272,3 +279,37 @@ async def test_el_texto_se_pone_solo_se_cambia_y_se_mueve(client):  # Spec-850
     # cambiar el color de la imagen conserva el texto
     vista = (await c.put(url, json={"color": "byn"})).json()
     assert vista["batches"][-1]["titles"]
+
+
+async def test_la_luz_se_elige_y_una_que_no_existe_no_se_guarda(client):  # Spec-890 D4
+    c, _ = client
+    sid = await _story(c)
+    vista = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()
+    assert vista["input"]["light"] == "oscuro" and vista["luz_efectiva"] == "oscuro"
+    assert [x["id"] for x in vista["luces"]] == ["oscuro", "luna", "atras", "cerca"]
+    assert all(x["nombre"] and x["ayuda"] for x in vista["luces"])
+    vista = (await c.put(f"/api/v1/stories/{sid}/thumbnail", json={"light": "cerca"})).json()
+    assert vista["input"]["light"] == "cerca"
+    resp = await c.put(f"/api/v1/stories/{sid}/thumbnail", json={"light": "faroles"})
+    assert resp.status_code == 422
+    vista = (await c.get(f"/api/v1/stories/{sid}/thumbnail")).json()
+    assert vista["input"]["light"] == "cerca"
+
+
+def test_una_miniatura_vieja_se_lee():  # Spec-890: sin la luz y con los textos de antes
+    from src.domain.thumbnail import Thumbnail
+
+    vieja = {
+        "story_id": "x",
+        "input": {"figure": "entidad", "en_su_lugar": True},
+        "texts": {
+            "personaje": "a creature",
+            "escenario": "a forest",
+            "a_medio_ver": "mucho",
+            "medido": "tree: left",
+            "fotos": {"A_der": "a photo"},
+        },
+    }
+    t = Thumbnail.model_validate(vieja)
+    assert t.input.light == "oscuro"
+    assert t.texts.lugar == "" and t.texts.tapan == []

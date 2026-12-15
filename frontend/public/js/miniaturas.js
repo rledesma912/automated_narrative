@@ -5,7 +5,7 @@
  *   textos, medio segundo después de dejar de escribir). Cambiar el color o el tono con una
  *   tanda armada la recolorea en el Core y se recarga la página para verla.
  * - Bocetos: `[data-subir-boceto]` sube el archivo (PNG o JPG) y muestra la vista previa.
- * - «Armar las 4»: confirma, lanza el job `thumbnail_build` y abre el modal de la IA; al
+ * - «Armar las miniaturas»: confirma, lanza el job `thumbnail_build` y abre el modal de la IA; al
  *   terminar recarga. Si al entrar hay un job de miniatura en curso, se reengancha.
  */
 (function () {
@@ -159,8 +159,8 @@
 
   function abrirModal(job) {
     window.ForgeIaModal.open(job, {
-      titulo: "Armando las 4 miniaturas…",
-      detalle: "La compu arma el personaje y el escenario desde tus bocetos, y después las 4 opciones.",
+      titulo: "Armando las miniaturas…",
+      detalle: "La compu arma el personaje desde tu boceto, mira qué lo tapa en tu boceto del lugar y saca las 5 fotos.",
       onDone: () => location.reload(),
       etapas: {
         esperando_gpu: "Esperando que se libere la compu que hace las imágenes…",
@@ -174,7 +174,7 @@
   async function armar(button) {
     const error = root().querySelector("[data-armar-error]");
     const ok = await window.ForgeConfirm.ask({
-      title: "¿Armar las 4 miniaturas?",
+      title: "¿Armar las miniaturas?",
       message: button.dataset.detalle,
       confirmLabel: "Armar",
     });

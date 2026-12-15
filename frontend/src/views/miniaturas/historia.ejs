@@ -1,8 +1,8 @@
 <%
 /*
  * Spec-790 §10.7: la miniatura de una historia. Un formulario en orden (¿quién va?, el
- * personaje, el escenario, el color) que se guarda solo, «Armar las 4» (job con el modal de
- * la IA) y las 4 opciones con «Descargar». Y el texto (Spec-850): la frase, las palabras en color y dos copias con el texto puesto.
+ * personaje, el escenario, el color) que se guarda solo, «Armar las miniaturas» (job con el modal de
+ * la IA) y las 5 opciones con «Descargar». Y el texto (Spec-850): la frase, las palabras en color y dos copias con el texto puesto.
  * Lo maneja public/js/miniaturas.js; las imágenes grandes, public/js/visor.js.
  *
  * Variables: story, thumb (GET /stories/{id}/thumbnail), bust.
@@ -25,7 +25,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
       <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a las miniaturas
     </a>
     <h2 class="heading-forge-lg">Miniatura: «<%= story.title || 'Sin título' %>»</h2>
-    <p class="pista-forge"><i data-lucide="info"></i><span>Lo que cambies se guarda solo. Salen 4 opciones sin texto y, si escribís una frase, dos más con el texto puesto.</span></p>
+    <p class="pista-forge"><i data-lucide="info"></i><span>Lo que cambies se guarda solo. Salen 5 opciones sin texto (la última repite la primera con un poco de niebla) y, si escribís una frase, dos más con el texto puesto.</span></p>
   </div>
 
   <section class="bg-forge-surface border border-forge-border p-6">
@@ -50,6 +50,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
     <textarea id="m-accion" name="figure_action" rows="2" data-campo
               placeholder="Por ejemplo: está entrando por la ventana, agarrado del marco"
               class="w-full [field-sizing:content] min-h-[3.5rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= i.figure_action || '' %></textarea>
+    <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Si algo lo tapa (una tela, una pared, un árbol), contá qué es y qué parte del cuerpo se ve. Lo que tapa sale de tu boceto del lugar.</p>
   </section>
 
   <div class="grid md:grid-cols-2 gap-6">
@@ -76,13 +77,27 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
                    class="mt-1 w-4 h-4 accent-forge-accent" <%= i.en_su_lugar ? 'checked' : '' %>>
             <span class="text-sm">Lo dibujé en el lugar donde va en el escenario</span>
           </label>
-          <p class="pista-forge"><i data-lucide="lightbulb"></i>Marcala si pusiste al personaje en el mismo lugar y del mismo tamaño que en el escenario: lo armamos tal cual.</p>
+          <p class="pista-forge"><i data-lucide="lightbulb"></i>Marcala si pusiste al personaje en el mismo lugar y del mismo tamaño que en el escenario: salen 4 fotos de tu dibujo tal cual. Si no, lo ubicamos de 4 maneras distintas.</p>
         <% } %>
         <% if (tipo === 'escenario') { %>
           <label class="block text-sm text-forge-muted mt-2" for="m-lugar">Cómo es el lugar</label>
           <textarea id="m-lugar" name="place_description" rows="3" data-campo
                     class="w-full [field-sizing:content] min-h-[5rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= i.place_description %></textarea>
           <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Contá el lugar vacío y nombrá lo que se pueda confundir: un cuadro, una ventana, un espejo.</p>
+          <fieldset class="mt-2" data-luces>
+            <legend class="block text-sm text-forge-muted mb-1">¿De dónde viene la luz?</legend>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <% (thumb.luces || []).forEach(l => { %>
+                <label class="opcion-forge h-full">
+                  <input type="radio" name="light" value="<%= l.id %>" class="peer sr-only" <%= thumb.luz_efectiva === l.id ? 'checked' : '' %> data-campo data-luz>
+                  <span class="opcion-forge__caja h-full"><span>
+                    <span class="block font-semibold"><%= l.nombre %></span>
+                    <span class="block text-sm text-forge-muted"><%= l.ayuda %></span>
+                  </span></span>
+                </label>
+              <% }) %>
+            </div>
+          </fieldset>
         <% } %>
       </section>
     <% }) %>
@@ -107,18 +122,18 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
         <option value="" <%= i.tone ? '' : 'selected' %>>Según el lugar: <%= tonoNombre(thumb.tono_propuesto) %></option>
         <% thumb.tonos.forEach(t => { %><option value="<%= t.id %>" <%= i.tone === t.id ? 'selected' : '' %>><%= t.nombre %></option><% }) %>
       </select>
-      <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Sale del lugar: bosque y mar en azul, campo en verde. En Halloween, el naranja sale solo de la calabaza. Siempre es de noche y con niebla.</p>
+      <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Sale del lugar: bosque y mar en azul, campo en verde. En Halloween, el naranja sale solo de la calabaza. Siempre es de noche.</p>
     </div>
     <% if (tanda) { %><p class="pista-forge mt-3"><i data-lucide="info"></i>Cambiar el color o el tono rehace las imágenes al instante, sin armarlas de nuevo.</p><% } %>
   </section>
 
   <section class="bg-forge-surface border border-forge-border p-6 flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h3 class="font-serif text-xl">5. Las 4 miniaturas</h3>
+      <h3 class="font-serif text-xl">5. Las miniaturas</h3>
       <button type="button" class="btn-forge-sm disabled:opacity-40 disabled:cursor-not-allowed" data-armar <%= thumb.comfy_disponible === false ? 'disabled' : '' %>
-              data-detalle="<%= estimado ? `Tarda ${estimado}. ` : '' %>La compu arma el personaje y el escenario desde tus bocetos y después las 4 opciones. Si no cambiaste nada, reusa lo que ya armó.">
+              data-detalle="<%= estimado ? `Tarda ${estimado}. ` : '' %>La compu arma el personaje desde tu boceto, mira qué lo tapa en tu boceto del lugar y saca las 5 fotos. Si no cambiaste nada, reusa lo que ya armó.">
         <i data-lucide="images" class="w-4 h-4"></i>
-        <%= tanda ? 'Armar otras 4' : 'Armar las 4' %>
+        <%= tanda ? 'Armar otras' : 'Armar las miniaturas' %>
       </button>
     </div>
     <% if (thumb.comfy_disponible === false) { %>
@@ -142,12 +157,8 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
         <% }) %>
       </div>
       <p class="pista-forge"><i data-lucide="info"></i>Tanda <%= tanda.n %> · <%= tanda.color === 'byn' ? 'Blanco y negro' : tonoNombre(tanda.tone) %></p>
-      <% /* el tronco va en «Figura a la derecha»; con la casilla (Spec-840) lo que la tapa ya está en sus bocetos */ %>
-      <% if (thumb.texts && thumb.texts.a_medio_ver === 'mucho' && tanda.images.some(im => im.template === 'A_der')) { %>
-        <p class="nota-forge nota-forge--info" data-a-medio-ver><i data-lucide="info"></i><span>Contaste que está escondido<%= thumb.texts.relacion ? ` («${thumb.texts.relacion}»)` : '' %>. En la que tiene la figura a la derecha queda detrás de un tronco; en las otras se recorta contra la niebla.</span></p>
-      <% } %>
     <% } else { %>
-      <p class="text-forge-muted text-sm">Cuando subas los dos bocetos, tocá «Armar las 4».</p>
+      <p class="text-forge-muted text-sm">Cuando subas los dos bocetos, tocá «Armar las miniaturas».</p>
     <% } %>
   </section>
 
@@ -190,7 +201,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
       <button type="button" class="btn-forge-sm disabled:opacity-40 disabled:cursor-not-allowed" data-poner-texto data-hay-tanda="<%= tanda ? '1' : '' %>" <%= tanda && titulo.palabras.length ? '' : 'disabled' %>>
         <i data-lucide="type" class="w-4 h-4"></i> Poner el texto
       </button>
-      <% if (!tanda) { %><span class="text-sm text-forge-muted">Primero armá las 4: después el texto se pone solo.</span><% } %>
+      <% if (!tanda) { %><span class="text-sm text-forge-muted">Primero armá las miniaturas: después el texto se pone solo.</span><% } %>
     </div>
     <p class="hidden text-sm text-forge-error" data-titulo-error role="alert"></p>
     <p class="nota-forge nota-forge--info <%= cambioElTexto ? '' : 'hidden' %>" data-cambio-texto data-intentado="<%= intentado %>"><i data-lucide="info"></i><span>Cambiaste el texto. Tocá «Poner el texto» para verlo.</span></p>

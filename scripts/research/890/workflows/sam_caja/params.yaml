@@ -1,0 +1,5 @@
+# Spec-890 P1a: SAM ViT-B (Impact Pack) recorta lo que hay dentro de la caja que marcó la IA.
+params:
+  boceto: { node: "1", input: image }
+  caja:   { node: "2", input: image }
+  umbral: { node: "6", input: threshold }

@@ -1,7 +1,10 @@
 """Un ComfyUI de mentira para los tests de las miniaturas (Spec-790): sin GPU ni red.
 
 - `boceto_a_imagen` y `foto_img2img` devuelven la entrada (a ~1392 × 752 si es un boceto);
-- `recortar` devuelve una máscara con una elipse blanca al centro (la «figura» o lo importante).
+- `recortar` devuelve una máscara con una elipse blanca al centro (la «figura» o lo importante);
+- `sam3_texto` (Spec-890) devuelve la cosa de `cosas` con ese nombre (una caja, la mitad derecha si
+  no está) o una máscara vacía si el nombre está en `no_encuentra`;
+- `klein_bocetos` (Spec-890) devuelve sus bocetos juntos a 1344 × 768, como la foto de Klein.
 """
 
 from pathlib import Path
@@ -13,6 +16,9 @@ class FakeComfy:
     def __init__(self, vram: float = 12000):
         self.vram = vram
         self.llamadas: list[str] = []
+        self.valores: list[dict] = []  # lo que recibió cada llamada (sin las entradas)
+        self.cosas: dict[str, tuple[float, float, float, float]] = {}  # nombre → caja de 0 a 1
+        self.no_encuentra: set[str] = set()
 
     async def vram_libre_mb(self) -> float:
         if self.vram <= 0:
@@ -21,14 +27,25 @@ class FakeComfy:
 
     async def liberar(self) -> None:
         self.llamadas.append("liberar")
+        self.valores.append({})
 
     async def correr(
         self, receta: str, valores: dict, entradas: dict[str, Path], destino: Path
     ) -> Path:
         self.llamadas.append(receta)
+        self.valores.append(dict(valores))
         destino.parent.mkdir(parents=True, exist_ok=True)
         entrada = Image.open(next(iter(entradas.values()))).convert("RGB")
-        if receta == "recortar":
+        if receta == "sam3_texto":
+            w, h = entrada.size
+            m = Image.new("L", (w, h), 0)
+            if valores["texto"] not in self.no_encuentra:
+                x0, y0, x1, y1 = self.cosas.get(valores["texto"], (0.5, 0, 1, 1))
+                ImageDraw.Draw(m).rectangle((x0 * w, y0 * h, x1 * w - 1, y1 * h - 1), fill=255)
+            m.save(destino)
+        elif receta == "klein_bocetos":
+            entrada.resize((1344, 768)).save(destino)
+        elif receta == "recortar":
             m = Image.new("L", entrada.size, 0)
             w, h = entrada.size
             ImageDraw.Draw(m).ellipse((w * 0.35, h * 0.05, w * 0.65, h * 0.98), fill=255)

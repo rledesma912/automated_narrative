@@ -1,32 +1,24 @@
-# Miniaturas (Spec-790)
+# Miniaturas (Spec-790, Spec-890)
 
 Todo lo que decide cómo se ven las miniaturas vive acá, fuera del código (D17):
 
-- `arte.yaml`: las 4 plantillas (y las 4 composiciones de la casilla, Spec-840), los tonos por lugar y los números de cada paso. Lo valida `src/application/services/miniatura/arte.py` al arrancar.
-- `prompts/<paso>.md`: un prompt por paso. `{descripcion}` lo llena el arnés con lo que separó la IA (en inglés y en positivo: con cfg 1 el «no» trae lo que se niega, D27).
+- `arte.yaml`: las 4 plantillas, las 4 composiciones de la casilla, la quinta con niebla, las luces, lo que tapa, los tonos y el texto. Lo valida `src/application/services/miniatura/arte.py` al arrancar.
+- `prompts/<paso>.md`: un prompt por paso. Los modelos de imagen dibujan todo lo que se nombra: en positivo (D27).
 - `workflows/<receta>/`: los grafos de ComfyUI, uno por tarea (D15).
-- `referencias/`: miniaturas de Yael que la IA mira **solo para la luz** cuando escribe los prompts de la foto (Spec-820 S2).
 
-## Cómo se arman las 4 (Spec-820)
+## Cómo se arma una tanda (Spec-890)
 
-Por plantilla, Python compone con la luz de Yael (la niebla clara, la figura en silueta, el halo detrás, los ojos y, si está escondida, un tronco delante) y arma una **guía de profundidad** (figura cerca, halo lejos, tronco lo más cerca). Z-Image saca **una sola foto** con `foto_controlnet` (`modos` de `arte.yaml`: respeta en las A, reinterpreta en C y B). Después Python ajusta niveles, `recortar` marca la figura en la foto y Python la despega (anillo de niebla) y le aplasta los reflejos (mate). El prompt de cada foto lo escribe la IA (`prompts/ia_foto_sistema.md`); sin IA o si nombra algo que se dibuja (`se_dibujan`), va `prompts/una_foto.md`.
-
-## Con la casilla «Lo dibujé en el lugar donde va» (Spec-840)
-
-Las 4 opciones son las `composiciones` de `arte.yaml` en vez de las plantillas:
-
-- **Como la dibujaste** (respeta) y **más foto** (reinterpreta): la figura queda donde salió la pieza (Qwen ya respeta el lugar del boceto), cortada con la silueta del boceto (`en_su_lugar`: lo que la pieza inventó, como una pierna que queda detrás de la pared, se va). El escenario va sin espejo y la guía de la foto son **sus dos bocetos juntos** (`imagen.guia_bocetos`): la guía de profundidad de la 820 reacomodaba los interiores.
-- **Parecida: otro ángulo / otra pose**: `reimaginar_escena` (Qwen con el escenario y el personaje ya hechos) arma otra escena, que **sigue el mismo camino** que las fieles: la criatura pasa por `foto_img2img` como la pieza del personaje, la IA escribe la foto mirando la escena y la guía son sus líneas grandes (`imagen.lineas_de_escena`). Con atajos (sin la luz, sin la foto del personaje, con los bordes crudos) quedaban muy por debajo (S2–S2c).
-- «¿Qué está haciendo?» llega siempre a la IA (`accion`, en inglés y en positivo) y a cada prompt de la foto. Las luces cálidas solo se conservan dentro de la figura (`imagen.sin_calidos_afuera`).
-- **Dónde va cada cosa (D18):** la IA marca cada cosa del boceto del lugar con una caja (`ia_ubicar.md`) y Python calcula izquierda, centro o derecha (`ubicacion` en `arte.yaml`). Esa lista es el escenario.
-- **Después de la foto:** si el recorte no es la figura, vale la de la composición (D17); los ojos rojos se copian de la foto (D14) y las manchas naranjas toman el tono (D15, `retoque`).
-- La guía de la IA se arma con `ia_foto_sistema.md` + `ia_foto_tomas_plantillas.md` o `ia_foto_tomas_en_su_lugar.md` (que también pide los `reimaginar_*`); sin IA, `reimaginar.md` con la `variacion` de cada composición.
+1. **Los textos** (`ia_sistema`, `ia_pedido`, `ia_lugar`): cómo es la figura, qué hace y desde dónde se ve el lugar.
+2. **La figura** (`personaje`, `fotografiar_personaje`): boceto → imagen → foto → recorte.
+3. **Lo que tapa** (`ia_nombrar`, `ia_elegir_tapa`): la IA nombra, SAM 3 recorta, la IA elige por mayoría.
+4. **La foto** (`foto_klein`): los dos bocetos juntos, sin lo tapado, y la figura hecha → Klein. Una por opción, y la primera repetida con un poco de niebla (`con_niebla`).
+5. **El color**, en Python. La foto no se retoca.
 
 ## Cambiar el arte
 
 1. Tocar `arte.yaml` o el prompt del paso.
 2. `uv run pytest tests/unit/test_miniatura_imagen.py tests/unit/application/miniatura` (con `SNAPSHOT_UPDATE=1` si cambió un prompt a propósito).
-3. Armar una tanda en dev. El personaje y el escenario se rehacen solos si cambió su prompt o su número (van en el hash de la pieza); si solo cambió el color o el tono, se recolorea sin GPU.
+3. Armar una tanda en dev. La figura y lo que tapa se rehacen solos si cambió su prompt o su número (van en su hash); si solo cambió el color o el tono, se recolorea sin GPU.
 
 ## Sumar o reexportar un workflow
 
@@ -40,8 +32,8 @@ Para reexportar: abrir `workflow.api.json` en ComfyUI, cambiar, «Export (API)»
 
 | Receta | Qué hace | Modelo |
 |---|---|---|
-| `boceto_a_imagen` | boceto → personaje o escenario | Qwen-Image-Edit 2511 + Lightning |
+| `boceto_a_imagen` | boceto → personaje | Qwen-Image-Edit 2511 + Lightning |
 | `foto_img2img` | el personaje de Qwen → foto con flash (0,50) | Z-Image Turbo |
-| `foto_controlnet` | el escenario de Qwen → foto de noche (0,75, con el boceto de guía a 0,6); y la foto única de cada opción (Spec-820: la composición + la guía de profundidad) | Z-Image Turbo + Fun ControlNet Union |
-| `recortar` | la figura, lo importante del escenario o la figura en la foto final → máscara | BiRefNet |
-| `reimaginar_escena` | Spec-840: el escenario y el personaje ya hechos → otra escena parecida («Parecida») | Qwen-Image-Edit 2511 + Lightning, dos referencias |
+| `klein_bocetos` | sus dos bocetos juntos + la figura hecha → la foto de la miniatura | FLUX.2 Klein 4B |
+| `sam3_texto` | una cosa del boceto del lugar, por su nombre → máscara | SAM 3.1 |
+| `recortar` | la figura → máscara | BiRefNet |

@@ -1,0 +1,7 @@
+# Spec-890 H1/H2: Qwen-Edit 2511 + Lightning; image1 = el storyboard, image2 = la criatura.
+params:
+  storyboard: { node: "7",  input: image }
+  criatura:   { node: "17", input: image }
+  prompt:     { node: "9",  input: prompt }
+  semilla:    { node: "14", input: seed }
+  lora:       { node: "30", input: strength_model }

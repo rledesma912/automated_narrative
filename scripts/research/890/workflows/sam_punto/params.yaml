@@ -1,0 +1,5 @@
+# Spec-890 P1, ronda 2: SAM a partir del punto que marcó la IA (con la caja agrandada a todo el cuadro).
+params:
+  boceto: { node: "1", input: image }
+  caja:   { node: "2", input: image }
+  umbral: { node: "6", input: threshold }

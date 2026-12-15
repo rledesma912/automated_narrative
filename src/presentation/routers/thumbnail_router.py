@@ -51,6 +51,7 @@ class ThumbnailUpdate(BaseModel):
     title_text: str | None = None  # Spec-850
     title_accent: list[int] | None = None
     title_color: str | None = None
+    light: str | None = None  # Spec-890 D4: «¿De dónde viene la luz?»
 
 
 async def _story_or_404(story_id: str):
@@ -93,6 +94,8 @@ def _vista(thumb: Thumbnail) -> dict:
     data["tono_propuesto"] = a.tono_del_lugar(thumb.input.place_description)
     data["tono_efectivo"] = a.tono_valido(thumb.input.tone, thumb.input.place_description)
     data["tonos"] = [{"id": k, "nombre": t.nombre} for k, t in a.tonos.items()]
+    data["luces"] = [{"id": k, "nombre": x.nombre, "ayuda": x.ayuda} for k, x in a.luces.items()]
+    data["luz_efectiva"] = a.luz_valida(thumb.input.light)
     # las 8 opciones posibles (las plantillas y, con la casilla, las composiciones, Spec-840)
     data["plantillas"] = [{"id": k, "nombre": n} for k, n in a.nombres().items()]
     data["titulo"] = {
@@ -130,6 +133,8 @@ async def put_thumbnail(story_id: str, body: ThumbnailUpdate):
         raise HTTPException(
             status_code=422, detail=message("miniatura.texto_largo", maximo=MAX_TEXTO)
         )
+    if body.light is not None and body.light not in arte().luces:
+        raise HTTPException(status_code=422, detail=message("miniatura.luz_inexistente"))
     thumb = await _thumb(story)
     texto_antes = thumb.input.title_text
     antes = (thumb.input.color, thumb.input.tone, thumb.input.place_description)
@@ -162,7 +167,7 @@ async def _para_el_texto(story_id: str):
 
 @router.post("/stories/{story_id}/thumbnail/titles")
 async def put_titles(story_id: str):
-    """Spec-850: pone el texto en dos de las 4 (copias). Sin lugar, `titles` queda vacío."""
+    """Spec-850: pone el texto en dos de las opciones (copias). Sin lugar, `titles` queda vacío."""
     story, thumb = await _para_el_texto(story_id)
     if not thumb.input.title_text.strip():
         raise HTTPException(status_code=422, detail=message("miniatura.falta_el_texto"))

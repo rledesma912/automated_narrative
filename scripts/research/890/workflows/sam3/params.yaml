@@ -1,0 +1,10 @@
+# Spec-890 P1, ronda 3: SAM 3.1 nativo con el nombre de lo que tapa, la caja y el punto de la IA, a la vez.
+params:
+  boceto: { node: "2", input: image }
+  texto:  { node: "3", input: text }
+  x:      { node: "4", input: x }
+  y:      { node: "4", input: y }
+  ancho:  { node: "4", input: width }
+  alto:   { node: "4", input: height }
+  puntos: { node: "5", input: value }
+  umbral: { node: "6", input: threshold }
