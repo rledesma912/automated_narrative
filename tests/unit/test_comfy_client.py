@@ -65,18 +65,29 @@ def test_los_workflows_tienen_los_nodos_de_sus_params():
     from src.infrastructure.adapters.comfy.client import WORKFLOWS, cargar_workflow, llenar
 
     recetas = sorted(p.name for p in WORKFLOWS.iterdir() if (p / "params.yaml").exists())
-    assert "foto_controlnet" in recetas  # T6.6
+    assert {"klein_bocetos", "sam3_texto"} <= set(recetas)  # Spec-890
     for receta in recetas:
         grafo, params = cargar_workflow(receta)
         assert llenar(grafo, params, {}) == grafo
 
 
-def test_foto_controlnet_lleva_la_guia_y_su_fuerza():
+def test_klein_lleva_sus_bocetos_la_figura_y_el_pedido():  # Spec-890
     from src.infrastructure.adapters.comfy.client import cargar_workflow, llenar
 
-    grafo, params = cargar_workflow("foto_controlnet")
-    g = llenar(grafo, params, {"guia": "g.png", "imagen": "i.png", "fuerza": 0.6, "cambio": 0.75})
-    assert g["21"]["inputs"]["image"] == "g.png" and g["9"]["inputs"]["image"] == "i.png"
-    assert g["23"]["class_type"] == "ZImageFunControlnet" and g["23"]["inputs"]["strength"] == 0.6
-    assert g["2"]["inputs"]["model"] == ["23", 0]  # el modelo pasa por el ControlNet
-    assert g["6"]["inputs"]["denoise"] == 0.75
+    grafo, params = cargar_workflow("klein_bocetos")
+    g = llenar(
+        grafo, params, {"storyboard": "s.png", "figura": "f.png", "prompt": "P", "semilla": 7}
+    )
+    assert g["6"]["inputs"]["image"] == "s.png" and g["10"]["inputs"]["image"] == "f.png"
+    assert g["5"]["inputs"]["text"] == "P" and g["15"]["inputs"]["noise_seed"] == 7
+    assert g["14"]["inputs"]["model"] == ["1", 0]  # sin LoRA
+    assert all(n["class_type"] != "LoraLoaderModelOnly" for n in g.values())
+
+
+def test_sam3_recorta_por_el_nombre():  # Spec-890
+    from src.infrastructure.adapters.comfy.client import cargar_workflow, llenar
+
+    grafo, params = cargar_workflow("sam3_texto")
+    g = llenar(grafo, params, {"boceto": "b.png", "texto": "tree trunk", "umbral": 0.4})
+    assert g["2"]["inputs"]["image"] == "b.png" and g["3"]["inputs"]["text"] == "tree trunk"
+    assert g["6"]["class_type"] == "SAM3_Detect" and g["6"]["inputs"]["threshold"] == 0.4

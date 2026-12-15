@@ -30,7 +30,11 @@ class SQLThumbnailRepository:
         return thumb
 
     async def story_ids(self) -> set[str]:
+        """Las historias con al menos una tanda armada. Cargar un boceto o una descripción ya crea la
+        fila, y la lista decía «Con miniaturas» sin ninguna."""
         async with connection() as conn:
-            cursor = await conn.execute("SELECT story_id FROM thumbnail")
+            cursor = await conn.execute(
+                "SELECT story_id FROM thumbnail WHERE json_array_length(data, '$.batches') > 0"
+            )
             rows = await cursor.fetchall()
         return {row["story_id"] for row in rows}

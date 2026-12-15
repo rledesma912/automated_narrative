@@ -1,0 +1,7 @@
+# Spec-890 H4: FLUX.2 Klein 4B (destilado, 4 pasos, cfg 1); referencia 1 = el storyboard, 2 = la criatura.
+params:
+  storyboard: { node: "6",  input: image }
+  criatura:   { node: "10", input: image }
+  prompt:     { node: "5",  input: text }
+  semilla:    { node: "15", input: noise_seed }
+  lora:       { node: "4",  input: strength_model }

@@ -4,7 +4,7 @@ import { storyIdByTitle } from "./support/stories";
 /**
  * Spec-790 §10.7 (T5.6): la sección «Miniaturas» sin usar la GPU: el menú, la lista, el
  * formulario que se guarda solo, subir un boceto con su vista previa, el color que esconde
- * el tono y «Armar las 4» que avisa lo que falta. Arnés con DB descartable.
+ * el tono y «Armar las miniaturas» que avisa lo que falta. Arnés con DB descartable.
  */
 let STORY_ID = "";
 test.beforeAll(async ({ request }) => {
@@ -27,7 +27,7 @@ test("«Miniaturas» en el menú lleva a la lista y a la historia", async ({ pag
   await page.locator(`[data-miniatura-historia="${STORY_ID}"]`).first().click();
   await page.waitForURL(new RegExp(`/miniaturas/${STORY_ID}$`));
   await expect(page.locator("[data-miniatura]")).toBeVisible();
-  await expect(page.locator("h3")).toContainText(["¿Quién va", "El personaje", "El escenario", "El color", "Las 4"]);
+  await expect(page.locator("h3")).toContainText(["¿Quién va", "El personaje", "El escenario", "El color", "Las miniaturas"]);
 });
 
 test("el formulario se guarda solo y el boceto se ve después de subirlo", async ({ page, request }) => {
@@ -55,6 +55,16 @@ test("la casilla «Lo dibujé en el lugar donde va» y «¿Qué está haciendo?�
     .toBe(false);
 });
 
+test("la luz se elige y se guarda sola (Spec-890)", async ({ page }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  await expect(page.locator('input[name="light"][value="oscuro"]')).toBeChecked();
+  const guardado = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/thumbnail"));
+  await page.locator(".opcion-forge", { hasText: "Una luz cerca" }).click();
+  expect((await guardado).status()).toBe(200);
+  await page.reload();
+  await expect(page.locator('input[name="light"][value="cerca"]')).toBeChecked();
+});
+
 test("blanco y negro esconde el tono", async ({ page }) => {
   await page.goto(`/miniaturas/${STORY_ID}`);
   await expect(page.locator("[data-tono]")).toBeVisible();
@@ -64,7 +74,7 @@ test("blanco y negro esconde el tono", async ({ page }) => {
   await expect(page.locator('input[name="color"][value="byn"]')).toBeChecked();
 });
 
-test("«Armar las 4» sin el boceto del escenario avisa lo que falta", async ({ page }) => {
+test("«Armar las miniaturas» sin el boceto del escenario avisa lo que falta", async ({ page }) => {
   await page.goto(`/miniaturas/${STORY_ID}`);
   let jobs = 0;
   page.on("request", (r) => r.method() === "POST" && r.url().includes("/jobs") && jobs++);

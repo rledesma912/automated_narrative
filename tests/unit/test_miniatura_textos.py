@@ -1,114 +1,174 @@
-"""Spec-790 T6.5: la IA mira los bocetos al separar las descripciones (sin llamadas reales)."""
+"""Spec-890: lo que escribe la IA para la miniatura y lo que tapa a la figura (sin llamadas reales
+ni GPU)."""
 
 import io
 import json
 
-import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from src.application.services.miniatura import textos
 from src.application.services.miniatura.arnes import Arnes
 from src.application.services.miniatura.arte import arte as cargar_arte
 from src.domain.interfaces import LLMResponse
-from src.domain.thumbnail import Thumbnail, ThumbnailInput
+from src.domain.thumbnail import ImageTexts, Thumbnail, ThumbnailInput
 from tests.support.fake_comfy import FakeComfy
-
-_SALIDA = {
-    "personaje": "A tall pale creature",
-    "escenario": "Tall pines in the fog",
-    "relacion": "",
-    "accion": "",
-    "a_medio_ver": "no",
-}
 
 
 class _LLM:
-    def __init__(self):
+    """Responde según lo que se le pide (el esquema de la salida). `votos`: lo que elige en cada
+    vuelta."""
+
+    def __init__(self, cosas=("tent wall", "open tent entrance"), votos=([1], [1], [])):
         self.llamadas: list[dict] = []
+        self.cosas = list(cosas)
+        self.votos = list(votos)
 
     async def generate(self, prompt, **kwargs):
         self.llamadas.append({"prompt": prompt, **kwargs})
-        return LLMResponse(text=json.dumps(_SALIDA), provider="fake", model="fake")
+        campos = set(kwargs["response_schema"]["properties"])
+        if campos == {"personaje", "accion"}:
+            out = {"personaje": "A tall pale creature", "accion": "It leans in through the gap."}
+        elif campos == {"lugar"}:
+            out = {"lugar": "Seen from inside a tent, looking out at a pine forest."}
+        elif campos == {"cosas"}:
+            out = {"cosas": self.cosas}
+        else:
+            out = {"tapan": self.votos.pop(0)}
+        return LLMResponse(text=json.dumps(out), provider="fake", model="fake")
+
+    def de(self, campo: str) -> list[dict]:
+        return [x for x in self.llamadas if campo in x["response_schema"]["properties"]]
 
 
-def _png(ruta, color=(200, 200, 200), size=(400, 300), modo="RGB"):
-    Image.new(modo, size, color).save(ruta, "PNG")
+def _png(ruta, color=(200, 200, 200), size=(400, 300)):
+    Image.new("RGB", size, color).save(ruta, "PNG")
 
 
-def _thumb(tmp_path) -> Thumbnail:
-    _png(tmp_path / "personaje.png", (30, 30, 30))
-    _png(tmp_path / "escenario.png", (220, 220, 220))
+def _thumb(tmp_path, **datos) -> Thumbnail:
+    fig = Image.new("RGB", (640, 360), (255, 255, 255))
+    ImageDraw.Draw(fig).ellipse((260, 60, 380, 340), outline=(0, 0, 0), width=4)
+    fig.save(tmp_path / "personaje.png")
+    _png(tmp_path / "escenario.png", (220, 220, 220), (640, 360))
     return Thumbnail(
         story_id="s",
         input=ThumbnailInput(
             figure_description="Una criatura altísima.",
-            place_description="Un bosque de pinos.",
+            place_description="Desde adentro de la carpa.",
+            figure_action="Entra a la carpa; el lomo queda detrás de la tela.",
             character_sketch="personaje.png",
             scene_sketch="escenario.png",
+            **datos,
         ),
     )
 
 
-async def test_manda_los_dos_bocetos_primero_el_personaje(tmp_path):
+# ── los textos ────────────────────────────────────────────────────────────────────
+async def test_la_figura_mira_los_dos_bocetos_y_el_lugar_el_suyo(tmp_path):
     llm = _LLM()
-    arnes = Arnes(FakeComfy(), tmp_path, llm=llm)
-    txt = await arnes.textos(_thumb(tmp_path))
-    assert txt.escenario == "Tall pines in the fog"
-    imagenes = llm.llamadas[0]["images"]
-    assert [i.media_type for i in imagenes] == ["image/jpeg", "image/jpeg"]
-    oscuro, claro = (Image.open(io.BytesIO(i.data)).getpixel((10, 10)) for i in imagenes)
-    assert sum(oscuro) < sum(claro)  # el orden: personaje, después el lugar
+    txt = await Arnes(FakeComfy(), tmp_path, llm=llm).textos(_thumb(tmp_path))
+    assert txt.personaje == "A tall pale creature"
+    assert txt.accion == "It leans in through the gap."
+    assert txt.lugar.startswith("Seen from inside a tent")
+    (figura,) = llm.de("personaje")
+    oscuro, claro = (Image.open(io.BytesIO(i.data)).getpixel((320, 200)) for i in figura["images"])
+    assert sum(oscuro) > sum(claro)  # primero el personaje (papel blanco), después el lugar
+    (lugar,) = llm.de("lugar")
+    assert len(lugar["images"]) == 1 and "Desde adentro de la carpa." in lugar["prompt"]
 
 
-async def test_cambiar_un_boceto_vuelve_a_leer(tmp_path):
+async def test_se_reusan_hasta_que_cambia_un_boceto_o_un_texto(tmp_path):
     llm = _LLM()
     arnes = Arnes(FakeComfy(), tmp_path, llm=llm)
     thumb = _thumb(tmp_path)
     await arnes.textos(thumb)
     await arnes.textos(thumb)
-    assert len(llm.llamadas) == 1  # nada cambió: se reusa
+    assert len(llm.de("personaje")) == 1  # nada cambió
     _png(tmp_path / "escenario.png", (100, 180, 100))
     await arnes.textos(thumb)
-    assert len(llm.llamadas) == 2
+    thumb.input.figure_action = "Mira desde afuera."
+    await arnes.textos(thumb)
+    assert len(llm.de("personaje")) == 3
 
 
-async def test_cambiar_la_descripcion_vuelve_a_leer(tmp_path):
-    llm = _LLM()
-    arnes = Arnes(FakeComfy(), tmp_path, llm=llm)
-    thumb = _thumb(tmp_path)
-    await arnes.textos(thumb)
-    thumb.input.place_description = "Un cementerio."
-    await arnes.textos(thumb)
-    assert len(llm.llamadas) == 2
+async def test_sin_ia_van_sus_textos_tal_cual(tmp_path):
+    txt = await Arnes(FakeComfy(), tmp_path).textos(_thumb(tmp_path))
+    assert txt.personaje == "Una criatura altísima." and txt.lugar == "Desde adentro de la carpa."
 
 
 def test_el_boceto_se_achica_y_pierde_la_transparencia(tmp_path):
-    ruta = tmp_path / "grande.png"
-    _png(ruta, (0, 0, 0, 0), size=(4000, 2000), modo="RGBA")
-    img = textos.boceto_para_la_ia(ruta)
-    im = Image.open(io.BytesIO(img.data))
-    assert im.format == "JPEG" and max(im.size) == textos.LADO_MAX
-    assert im.getpixel((5, 5)) == (255, 255, 255)  # lo transparente es papel blanco
+    ruta = tmp_path / "b.png"
+    Image.new("RGBA", (3000, 2000), (0, 0, 0, 0)).save(ruta)
+    im = Image.open(io.BytesIO(textos.boceto_para_la_ia(ruta).data))
+    assert max(im.size) == textos.LADO_MAX and im.mode == "RGB"
+    assert im.getpixel((5, 5)) == (255, 255, 255)
 
 
-def test_el_prompt_de_sistema_habla_de_los_bocetos():
+def test_los_prompts_de_la_ia_no_hablan_de_niebla_ni_de_luz():
+    """Spec-890: la niebla se fue (A) y la luz la elige la autora (D4)."""
     from src.application.services.miniatura.arte import texto
 
-    sistema = texto("ia_sistema")
-    assert "bocetos" in sistema and "primero el del personaje" in sistema
+    for paso in ("ia_sistema", "ia_lugar", "ia_nombrar", "ia_elegir_tapa"):
+        t = texto(paso).lower()
+        assert "niebla en capas" not in t and "fog" not in t, paso
+    assert "luz" in texto("ia_lugar").lower()  # dice que no hable de la luz
 
 
-def test_el_tronco_de_escondido_esta_en_positivo_y_pide_que_asome():
-    """Spec-820: lo que se suma a la foto única cuando la figura va detrás del tronco."""
-    from src.application.services.miniatura.arte import texto
+def test_el_pedido_de_la_foto_lleva_la_luz_que_eligio():
+    a = cargar_arte()
+    txt = ImageTexts(personaje="A creature.", accion="It waits.", lugar="A forest at night.")
+    p = textos.pedido_de_foto(txt, a.luces["cerca"].pedido)
+    assert "A forest at night." in p and "It waits." in p and "The figure: A creature." in p
+    assert a.luces["cerca"].pedido in p
+    assert "{" not in p and "fog" not in p.lower()
 
-    p = texto("detras")
-    assert "in front of" in p and "peek out" in p
+
+# ── lo que tapa (P1, ronda 4) ─────────────────────────────────────────────────────
+async def test_lo_que_tapa_es_lo_que_elige_la_mayoria(tmp_path):
+    comfy = FakeComfy()
+    comfy.cosas = {"tent wall": (0.6, 0, 1, 1), "open tent entrance": (0, 0, 0.4, 1)}
+    llm = _LLM(votos=([1], [1, 2], []))
+    arnes = Arnes(comfy, tmp_path, llm=llm)
+    thumb = _thumb(tmp_path)
+    txt = await arnes.textos(thumb)
+    delante = await arnes.lo_que_tapa(thumb, txt)
+    assert txt.cosas == ["tent wall", "open tent entrance"] and txt.tapan == [1]
+    assert delante.getpixel((1100, 300)) == 255 and delante.getpixel((200, 300)) == 0
+    assert [v["texto"] for v in comfy.valores] == ["tent wall", "open tent entrance"]
+    elegir = llm.de("tapan")
+    assert len(elegir) == 3  # tres vueltas
+    assert "1: tent wall; 2: open tent entrance" in elegir[0]["prompt"]
+    assert "el lomo queda detrás de la tela" in elegir[0]["prompt"]  # «Qué está haciendo»
+    assert len(elegir[0]["images"]) == 2  # la lámina numerada y sus bocetos juntos
 
 
-async def test_la_ia_local_deja_la_gpu_antes_de_comfy(tmp_path, monkeypatch):
-    """Spec-840: con gemma4 en Ollama, el modelo sale de la VRAM antes de esperar la GPU y
-    después de escribir la foto de una «Parecida» (que va en seguida en ComfyUI)."""
+async def test_lo_que_sam_no_encuentra_no_se_numera(tmp_path):
+    comfy = FakeComfy()
+    comfy.no_encuentra = {"ghost"}
+    llm = _LLM(cosas=("ghost", "tree trunk", "Tree trunk"), votos=([1], [1], [1]))
+    arnes = Arnes(comfy, tmp_path, llm=llm)
+    thumb = _thumb(tmp_path)
+    txt = await arnes.textos(thumb)
+    await arnes.lo_que_tapa(thumb, txt)
+    assert [v["texto"] for v in comfy.valores] == ["ghost", "tree trunk"]  # sin repetidos
+    assert txt.cosas == ["tree trunk"] and txt.tapan == [1]
+
+
+async def test_lo_que_tapa_se_reusa_y_sin_ia_nada_tapa(tmp_path):
+    llm = _LLM(votos=([1], [1], [1]))
+    comfy = FakeComfy()
+    arnes = Arnes(comfy, tmp_path, llm=llm)
+    thumb = _thumb(tmp_path)
+    txt = await arnes.textos(thumb)
+    await arnes.lo_que_tapa(thumb, txt)
+    antes = len(comfy.llamadas)
+    await arnes.lo_que_tapa(thumb, txt)
+    assert len(comfy.llamadas) == antes and len(llm.de("tapan")) == 3
+    assert await Arnes(FakeComfy(), tmp_path).lo_que_tapa(thumb, txt) is None
+
+
+async def test_la_ia_local_deja_la_gpu_antes_de_la_foto(tmp_path):
+    """Con la IA en Ollama, el modelo sale de la VRAM antes de esperar la GPU y después de elegir
+    lo que tapa (la foto va en seguida en ComfyUI)."""
     liberadas: list[int] = []
 
     async def liberar():
@@ -118,89 +178,6 @@ async def test_la_ia_local_deja_la_gpu_antes_de_comfy(tmp_path, monkeypatch):
     async for _ in arnes.esperar_gpu():
         pass
     assert liberadas == [1]
-
-    async def fotos(*_a, **_k):
-        assert liberadas == [1]  # todavía no: la IA está escribiendo
-        return {"fiel": "A real photograph"}
-
-    monkeypatch.setattr(textos, "prompts_de_foto", fotos)
     thumb = _thumb(tmp_path)
-    txt = await arnes.textos(thumb)
-    assert await arnes.prompt_de_parecida(thumb, txt, tmp_path / "escenario.png") == (
-        "A real photograph",
-        [],
-    )
+    await arnes.lo_que_tapa(thumb, await arnes.textos(thumb))
     assert liberadas == [1, 1]
-
-
-@pytest.mark.parametrize(
-    ("descripcion", "esperado"),
-    [
-        ("De piel negra. Sus ojos brillan color rojo.", (True, True)),
-        ("Una criatura alta y flaca", (False, True)),
-        ("Con ojos amarillos que brillan", (False, False)),
-        ("Con ojos rojos y un vestido rojo", (True, False)),
-        ("Con ojos rojos, la boca con sangre", (True, False)),
-        ("Una nena que sostiene una calabaza tallada", (False, False)),
-        ("Un hombre con una vela", (False, False)),
-        ("De cara redonda y ojos negros", (False, False)),
-    ],
-)
-def test_que_se_retoca_segun_la_descripcion(descripcion, esperado):  # Spec-840 D14, D15
-    i = ThumbnailInput(figure_description=descripcion)
-    assert textos.retoques(i, cargar_arte()) == esperado
-
-
-@pytest.mark.parametrize(
-    ("caja", "esperado"),
-    [
-        ([650, 680, 1000, 1000], "in the right foreground"),  # la almohada de Yael
-        ([287, 719, 998, 1000], "in the right foreground"),  # la cama
-        ([94, 62, 357, 733], "on the left"),
-        ([480, 501, 725, 845], "in the center"),
-        ([504, 38, 398, 332], "in the center"),
-    ],
-)
-def test_la_posicion_sale_de_la_caja(caja, esperado):  # Spec-840 D18
-    assert textos.posicion(caja, cargar_arte()) == esperado
-
-
-def test_el_lugar_usa_la_lista_medida_y_lo_que_se_ve_lejos():  # Spec-840 D18
-    ia = "A painting above the dresser. Through the window, a wooded countryside."
-    out = textos.escenario_medido("- bed: in the right foreground\n- window: on the left", ia)
-    assert out == (
-        "Bed in the right foreground; window on the left. Through the window, a wooded countryside."
-    )
-    assert textos.escenario_medido("", ia) == ia
-
-
-def test_todo_prompt_de_foto_es_de_noche_y_con_niebla():  # Spec-860 C1
-    for interior in (True, False):
-        p = textos.de_noche("A creature.", interior, False)
-        assert "dead of night" in p and "fog" in p and "A creature." in p
-    assert ("room" in textos.de_noche("x", True, False)) and "pumpkin" in textos.de_noche(
-        "x", False, True
-    )
-
-
-def test_un_prompt_de_dia_no_pasa():  # Spec-860 C3
-    a = cargar_arte()
-    assert textos.se_dibujan("A house on an overcast day", "un día soleado", a) == ["overcast day"]
-
-
-def test_la_ventana_es_la_mas_grande_y_no_una_cortina():  # Spec-860 D6
-    a = cargar_arte()
-    cosas = [
-        textos._Cosa(cosa="Window curtains", caja=[0, 0, 900, 900]),
-        textos._Cosa(cosa="small window", caja=[0, 0, 50, 50]),
-        textos._Cosa(cosa="Window", caja=[70, 0, 300, 1200]),
-    ]
-    assert textos.ventana_de(cosas, a) == [70, 0, 300, 1000]
-    assert textos.ventana_de(cosas[:1], a) == []
-
-
-def test_la_noche_no_nombra_cosas_que_se_dibujan():  # Spec-860: Peter salió con casas en el bosque
-    for interior in (True, False):
-        fijo = textos.de_noche("", interior, False).lower()
-        for cosa in ("building", "house", "window", "mansion", "tree", "moon"):
-            assert cosa not in fijo

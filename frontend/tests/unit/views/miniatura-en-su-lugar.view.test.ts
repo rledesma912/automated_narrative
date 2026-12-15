@@ -30,7 +30,7 @@ describe("la composición de Yael (Spec-840)", () => {
     expect(sin).toMatch(/<input type="checkbox" name="en_su_lugar" data-campo/);
     expect(sin).not.toMatch(/name="en_su_lugar"[^>]*checked/);
     expect(texto(sin)).toContain("Lo dibujé en el lugar donde va en el escenario");
-    expect(texto(sin)).toContain("lo armamos tal cual");
+    expect(texto(sin)).toContain("salen 4 fotos de tu dibujo tal cual");
     expect(await render({ en_su_lugar: true })).toMatch(/name="en_su_lugar"[^>]*checked/);
   });
 

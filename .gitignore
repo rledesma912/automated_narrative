@@ -106,3 +106,7 @@ scripts/research/840/salidas/
 # Spec-860: salidas del spike de la noche
 scripts/research/860/salidas/
 scripts/research/850/salidas/
+
+# Spec-880: respuestas y relatos copiados de prod (textos de la familia; el repo es público)
+scripts/research/880/s2/crudos/
+scripts/research/880/s2/relatos.json
