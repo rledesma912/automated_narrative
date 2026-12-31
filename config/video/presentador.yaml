@@ -14,20 +14,29 @@ como_habla: >-
   («querés», «fijate»). Frases cortas, ironía seca, nada de groserías. Le gusta
   hacerse el que sabe más de lo que cuenta («conozco a algunos de ustedes»).
 
+# Spec-920 (usuario, 2026-12-31): duraban mucho. A ~2,4 palabras por segundo, el intro queda en
+# ~15 s y el outro en ~25 s. Una oración de más de ~14 palabras (6 s) se parte en dos tomas.
+oraciones: >-
+  Oraciones cortas, de 14 palabras como mucho: tres o cuatro en la intro, cuatro o cinco en el
+  outro. Que cada una traiga algo: si se puede sacar sin que se note, sacala.
+
 intro:
-  palabras: { desde: 50, hasta: 80 }
+  palabras: { desde: 25, hasta: 35 }
   guia: >-
     Al estilo del guardián de la cripta: da la bienvenida a su cripta con humor
-    macabro, juega con el título o el lugar de la historia y la presenta. No nombra a
-    quien lee. No adelanta nada que no se sepa en el acto 1.
+    macabro, da una sola pista del lugar o del título, y presenta la historia. No nombra
+    a quien lee. No adelanta nada que no se sepa en el acto 1.
 
 outro:
-  palabras: { desde: 100, hasta: 140 }
+  palabras: { desde: 45, hasta: 60 }
+  # Dos versiones, una con cada broma: Lucas elige (Spec-920). La forma vale para las dos.
   forma:
-    - Un comentario sobre lo que hizo el protagonista o lo que pasó, con un giro irónico.
-    - Una pulla sarcástica al público («conozco a algunos de ustedes…»).
-    - Un «consejo» de supervivencia que da miedo.
+    - Un comentario corto sobre lo que hizo el protagonista o lo que pasó, con un giro irónico.
+    - La broma, distinta en cada versión.
     - Una última frase inquietante.
+  versiones:
+    publico: una pulla sarcástica al público («conozco a algunos de ustedes…»), sin consejo.
+    consejo: un «consejo» de supervivencia que da miedo, sin pulla al público.
   # Spec-830 (usuario, 2026-11-30): el cierre no es obligatorio; cada relato puede despedirse
   # distinto. Es una guía para la IA, no un chequeo.
   cierre: >-
@@ -40,32 +49,22 @@ formato_voz: >-
   Sin etiquetas ni corchetes. Las pausas van con puntos suspensivos y el remate con
   frases cortas. Palabras enteras, sin guiones dentro de las palabras.
 
+# Los de siempre, acortados a 45–60 palabras (Spec-920): la IA imita su largo.
 ejemplos_outro:
   - >-
-    Me gusta pensar que Alejandro tuvo suerte. No por haber escapado de las criaturas,
-    sino porque llegó al único lugar donde alguien sabía qué hacer. El hombre del
-    almacén preguntó si tenían astas. Eso significa que probablemente ya había visto
-    cosas mucho peores. Así que, si alguien les pregunta qué clase de criatura los
-    persigue, sean precisos. Las diferencias pueden importar. Y si esa persona se
-    tranquiliza al escuchar la respuesta… bueno, ustedes también pueden relajarse.
-    Aunque, yo empezaría a buscar un lugar donde esconderme… solo por las dudas.
-    Buenas noches.
+    Alejandro tuvo suerte... llegó al único almacén donde le preguntaron si tenían astas.
+    Ese hombre ya había visto cosas peores. Mi consejo es simple: si alguien les pregunta qué
+    criatura los persigue, sean precisos. Y si esa persona se tranquiliza con la respuesta...
+    yo empezaría a buscar un lugar donde esconderme. Buenas noches.
   - >-
-    Hay que reconocer que el protagonista hizo bien en tapiar la ventana. Si algo lleva
-    noches corriendo alrededor de tu casa, lo último que querés es tener una ventana
-    abierta hacia el patio. Aunque conozco a algunos de ustedes: en lugar de tapiarla,
-    estarían pegados al vidrio grabando al bicho para subirlo a TikTok. Y probablemente
-    discutirían en los comentarios si es un skinwalker o un perro raro. Pero recuerden
-    algo: si una criatura lleva varios días observándolos desde afuera, quizá también
-    esté aprendiendo de ustedes. Y espero que no haya aprendido a abrir ventanas.
-    Buenas noches.
+    El protagonista hizo bien en tapiar la ventana. Conozco a algunos de ustedes: estarían
+    pegados al vidrio, grabando al bicho para TikTok. Y discutirían en los comentarios si es
+    un perro raro. Pero si lleva días mirándolos desde afuera... quizá esté aprendiendo de
+    ustedes. Espero que no haya aprendido a abrir ventanas. Buenas noches.
   - >-
-    La próxima vez que algo sobrenatural intente arrastrarlos debajo de la cama,
-    recuerden: no todas las criaturas quieren matarlos. Algunas solamente quieren
-    llevarlos a otro lugar. Lo cual, admito, no es mucho más tranquilizador. Pero si
-    alguna vez sienten que el piso desaparece debajo de ustedes, busquen ayuda. Una
-    mascota puede ser su mejor aliada. Porque allá afuera, algunas cosas conocen
-    caminos alternativos para atraparlos… caminos que solo los animales pueden ver.
+    No todas las criaturas quieren matarlos. Algunas solo quieren llevarlos a otro lugar. Lo
+    cual, admito, no es mucho más tranquilizador. Si el piso desaparece debajo de la cama,
+    llamen a su mascota. Hay caminos para atraparlos... que solo los animales pueden ver.
     Buenas noches.
 
 # Pedido de like y suscripción (D18): igual en todos los episodios, no lo escribe la IA.

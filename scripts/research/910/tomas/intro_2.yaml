@@ -1,0 +1,22 @@
+# La hojita de la toma: qué hace la Calabaza y en qué segundo. La boca sale sola de la voz.
+#   gira: grados a su costado (+ hacia la derecha de la pantalla) · asiente: + baja la cabeza
+#   ladea: + hacia la derecha · mira: [derecha, arriba] de -1 a 1 · acerca: el cuerpo hacia cámara (0 a 1)
+#   brazo: el gesto de la mano libre (pecho, abierta, afuera, senala), listo en ese segundo
+#   mano: el micrófono y la mano que acompañan (0 a 1)
+nombre: intro_2
+texto: "donde el café siempre está negro y las corrientes de aire no vienen solamente de las ventanas."
+voz: {oracion: 0, desde: 2.11, hasta: 7.6, dura: 5.79}
+pose: quieto_cerca
+gesto: "his free gloved hand leaves his chest, opens palm up to the side, and then points at the camera."
+# Pocos gestos y amplios: entre uno y otro, al menos un segundo (más seguido parece un tic).
+indicaciones:
+  - {a: 0.0, gira: 0, asiente: 0, ladea: 0, mira: [0, 0], acerca: 0, mano: 0, brazo: pecho}
+  - {a: 1.45, brazo: abierta}                                                                # «el café»
+  - {a: 1.3, gira: -9, asiente: 2, ladea: -5, mira: [-0.3, 0], acerca: 0.3, mano: 0.5}
+  - {a: 2.1, brazo: abierta}
+  - {a: 3.0, gira: 15, asiente: -3, ladea: 5, mira: [0.9, 0.2], mano: 0.2}
+  - {a: 3.1, brazo: afuera}   # «las corrientes de aire»
+  - {a: 3.5, brazo: afuera}
+  - {a: 4.7, gira: -5, asiente: 4, ladea: -6, mira: [0, 0], acerca: 0.9, mano: 0.7}
+  - {a: 4.75, brazo: senala}  # «de las ventanas»
+  - {a: 5.7, gira: -7, asiente: 5, ladea: -7, acerca: 1}

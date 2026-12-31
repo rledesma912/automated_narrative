@@ -27,6 +27,7 @@ class Toma(BaseModel):
     sirve: bool  # no se corre ni se acerca (D18)
     pedida: bool = False  # la pidió Lucas con «Otra toma»: se muestra aunque no sirva
     segundos: float = 0.0  # de GPU
+    violeta: bool = False  # la boca se enciende por dentro (Spec-910)
 
 
 class TomasDeTramo(BaseModel):
@@ -49,6 +50,20 @@ class Tramo(BaseModel):
     plano: str
     pose: str
     clave: str  # la huella de lo que produce sus tomas (sin la semilla)
+    movimiento: str = ""  # del banco (Spec-910); vacío en el método anterior
+    segundo: float = 0.0  # el de su palabra fuerte
+
+
+class Frase(BaseModel):
+    """Un tramo de la voz y su movimiento (Spec-910 P4). Se conserva mientras no cambie la voz."""
+
+    clave: str  # la huella de su pedazo de voz
+    texto: str
+    dura: float
+    dichas: list[tuple[str, float, float]] = Field(default_factory=list)  # palabra, desde, hasta
+    movimiento: str | None = None
+    palabra: str = ""  # la fuerte: ahí cae el gesto
+    segundo: float = 0.0
 
 
 class Armado(BaseModel):
@@ -65,6 +80,9 @@ class Estado(BaseModel):
     voz_dura: float = 0.0
     voz_hash: str = ""
     oraciones: list[Oracion] = Field(default_factory=list)
+    metodo: str = ""  # "banco": las tomas copian al muñeco (Spec-910); vacío, el de antes
+    escuchadas: dict[str, list[tuple[str, float, float]]] = Field(default_factory=dict)
+    frases: list[Frase] = Field(default_factory=list)
     tramos: list[Tramo] = Field(default_factory=list)
     tomas: dict[str, TomasDeTramo] = Field(default_factory=dict)  # clave → sus tomas
     armado: Armado | None = None

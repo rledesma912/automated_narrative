@@ -1,0 +1,12 @@
+# Tramo 6 del intro. Las claves, en intro_2.yaml. Planos alternados: nunca dos seguidos iguales.
+tramo: 6
+pose: quieto_cerca
+articula: true
+gesto: "his free gloved hand rises like a claw and slowly closes into a fist."
+indicaciones:
+  - {a: 0.0, gira: 0, asiente: 0, ladea: 0, mira: [0, 0], acerca: 0, mano: 0, brazo: pecho}
+  - {a: 1.25, brazo: garra, tarda: 1.25}
+  - {a: 1.1, asiente: -4, ladea: 3}
+  - {a: 1.45, brazo: garra}
+  - {a: 2.5, brazo: aprieta, tarda: 1.05}
+  - {a: 2.4, asiente: 7, ladea: -7, gira: -4, acerca: 1}

@@ -1,0 +1,12 @@
+# Tramo 7 del intro. Las claves, en intro_2.yaml. Planos alternados: nunca dos seguidos iguales.
+tramo: 7
+pose: quieto_medio
+articula: true
+gesto: "his free gloved hand leaves his chest and opens wide to the side to present the title."
+indicaciones:
+  - {a: 0.0, gira: 0, asiente: 0, ladea: 0, mira: [0, 0], acerca: 0, mano: 0, brazo: pecho}
+  - {a: 0.8, asiente: 8, ladea: 2}
+  - {a: 1.1, brazo: pecho}
+  - {a: 2.4, brazo: abierta, tarda: 1.3}
+  - {a: 2.5, asiente: -4, gira: 7, ladea: 4, mira: [0.3, 0.1]}
+  - {a: 4.0, asiente: 5, gira: -3, ladea: -4, mira: [0, 0], acerca: 0.8}

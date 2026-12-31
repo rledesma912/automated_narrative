@@ -8,6 +8,7 @@
 """
 
 import random
+import re
 import shutil
 import subprocess
 from datetime import datetime
@@ -31,6 +32,11 @@ CLARO = (240, 232, 220)
 
 def _fuente(cfg: Config, tam: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(cfg.armado.fuente, tam)
+
+
+def sin_fecha(titulo: str) -> str:
+    """El título de la historia: cada versión del relato le agrega « · 2026-11-06 20:07»."""
+    return re.sub(r" · \d{4}-\d\d-\d\d \d\d:\d\d$", "", titulo)
 
 
 def _capa_texto(titulo: str, letras: int, cursor: bool, arriba: float, cfg: Config) -> Image.Image:
@@ -189,7 +195,7 @@ def armar(
     piezas: list[tuple[Path, int, int, Path | None]] = []  # archivo, cuadros, offset, la otra (V2)
     pos = 0
     if cual == "intro":
-        cuadros = cortina(titulo, bib.cripta, cfg)
+        cuadros = cortina(sin_fecha(titulo), bib.cripta, cfg)
         escribir([c for c, _ in cuadros], trabajo / "cortina.mp4", fps)
         escribir([c for _, c in cuadros], arch / "titulo_alfa.mov", fps, alfa=True)
         png = trabajo / "primer_cuadro.png"
@@ -231,13 +237,15 @@ def armar(
 
     fcpxml = f"{nombre}.fcpxml"
     (lucas / fcpxml).write_text(
-        _fcpxml(piezas, voz, inicio_voz, fin_tomas, pos, cfg, f"{cual.capitalize()} {titulo}"),
+        _fcpxml(
+            piezas, voz, inicio_voz, fin_tomas, pos, cfg, f"{cual.capitalize()} {sin_fecha(titulo)}"
+        ),
         encoding="utf-8",
     )
     mp4 = f"{nombre}.mp4"
     (lucas / "LEEME.txt").write_text(
         message(
-            "calabaza.leeme", cual=cual, titulo=titulo, ancho=a.ancho, alto=a.alto, fps=fps, fcpxml=fcpxml,
+            "calabaza.leeme", cual=cual, titulo=sin_fecha(titulo), ancho=a.ancho, alto=a.alto, fps=fps, fcpxml=fcpxml,
             v1=message(f"calabaza.leeme_v1_{cual}"),
             extra=message("calabaza.leeme_extra_intro") if cual == "intro" else "", mp4=mp4,
         ),

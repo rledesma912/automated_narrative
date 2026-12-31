@@ -343,15 +343,15 @@ describe("actos desactualizados", () => {
           { ...vieja, hasVideoScript: true, guionEn: null },
         ],
       });
-      expect(tab(html, "r-1")).toContain("Con guion");
-      expect(tab(html, "r-2")).not.toContain("Con guion");
+      expect(tab(html, "r-1")).toContain("Con video empezado");
+      expect(tab(html, "r-2")).not.toContain("Con video empezado");
       const acciones = html.match(/<div id="relato-acciones-r-2"[\s\S]*?data-guion-error/)![0];
-      expect(acciones).toContain("El guion para el video está en la versión del 30/09/2026 07:53.");
+      expect(acciones).toContain("El video está hecho con la versión del 30/09/2026 07:53.");
       expect(acciones).toContain('href="/historia/s-1/relatos/r-1/video"');
-      expect(acciones).toContain("Armar el guion para el video");
+      expect(acciones).toContain("Empezar el video");
       const accionesVieja = html.match(/<div id="relato-acciones-r-1"[\s\S]*?data-guion-error/)![0];
       expect(accionesVieja).not.toContain("data-guion-en-otra");
-      expect(accionesVieja).toContain("Para el video");
+      expect(accionesVieja).toContain("El video");
     });
 
     it("sin guion en ninguna versión: ni chip ni nota", async () => {

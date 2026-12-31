@@ -4,12 +4,12 @@ import { galleryPage } from "../controllers/gallery.controller";
 import { debugPage } from "../controllers/debug.controller";
 import { streamingRoomPage } from "../controllers/stream.controller";
 import { historiaRedirect, generarDesdeHistoria, deleteStoryHandler, confirmDeleteModal } from "../controllers/historia.controller";
-import { relatosPage, regenerarActoAction, relatoPanelFragment, corregirRelatoPage, videoPage } from "../controllers/relatos.controller";
+import { relatosPage, regenerarActoAction, relatoPanelFragment, corregirRelatoPage } from "../controllers/relatos.controller";
 import { loadEstimates } from "../middleware/estimates.middleware";
 import { nuevoPage, asistentePage, fragmentoAsistente } from "../controllers/asistente.controller";
 import { editarHref } from "../utils/rutas";
 import { miniaturasPage, miniaturaPage } from "../controllers/miniaturas.controller";
-import { videoIndexPage } from "../controllers/video.controller";
+import { videoIndexPage, videoPage } from "../controllers/video.controller";
 import { tableroPage, entregaPage } from "../controllers/tablero.controller";
 import { tableroHabilitado } from "../utils/environment";
 
@@ -55,9 +55,11 @@ router.post(
 router.get("/historia/:storyId/relatos/:narrativeId/panel", loadEstimates, relatoPanelFragment);
 // Spec-610: corregir el relato en la web.
 router.get("/historia/:storyId/relatos/:narrativeId/corregir", loadEstimates, corregirRelatoPage);
+// Spec-900: el video de una historia y la página de cada pieza (intro, outro, imagenes, lectura).
 router.get("/historia/:storyId/relatos/:narrativeId/video", loadEstimates, videoPage);
+router.get("/historia/:storyId/relatos/:narrativeId/video/:pieza", loadEstimates, videoPage);
 
-// Spec-870: «Para el video», las historias con relato y su guion.
+// Spec-870 / Spec-900: «Videos», las historias con relato y en qué anda su video.
 router.get("/video", loadEstimates, videoIndexPage);
 
 // Spec-790: las miniaturas para YouTube.

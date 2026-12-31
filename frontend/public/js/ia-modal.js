@@ -7,6 +7,9 @@
  * `etapas` (Spec-790, opcional): { <stage del job>: "texto" } para mostrar en qué paso va;
  * admite `{n}` (el número del paso) y `{total}`.
  *
+ * `salir` (Spec-900, opcional): { texto, href } para lo que tarda mucho: un botón lleno que
+ * deja la página sin cancelar; «Cancelar» pasa a preguntar antes.
+ *
  * Deja el resto de la página `inert`, muestra el tiempo que falta (params del job,
  * Spec-510), sigue el job por el bus (`forge:job-*`) y además consulta cada 5 s.
  * Al terminar bien llama a `onDone(job)`; si falla, muestra el error con «Cerrar».
@@ -71,6 +74,7 @@
     $("[data-ia-modal-nota]", modal).classList.add("hidden");
     $("[data-ia-modal-eta]", modal).textContent = "";
     $("[data-ia-modal-cancelar]", modal).classList.add("hidden");
+    $("[data-ia-modal-salir]", modal).classList.add("hidden");
     const err = $("[data-ia-modal-error]", modal);
     err.textContent = error || "No se pudo terminar.";
     err.classList.remove("hidden");
@@ -116,19 +120,34 @@
     $("[data-ia-modal-cancelar]", modal).classList.remove("hidden");
     $("[data-ia-modal-spinner]", modal).classList.remove("hidden");
     $("[data-ia-modal-nota]", modal).classList.remove("hidden");
-    [...document.body.children].forEach((c) => c !== modal && c.tagName !== "SCRIPT" && c.setAttribute("inert", ""));
+    const salir = $("[data-ia-modal-salir]", modal);
+    salir.classList.toggle("hidden", !opts.salir);
+    if (opts.salir) {
+      salir.textContent = opts.salir.texto;
+      salir.href = opts.salir.href;
+    }
+    // La confirmación (un <dialog>) queda fuera: se abre arriba del modal para cancelar.
+    [...document.body.children].forEach((c) => c !== modal && c.id !== "forge-confirm" && c.tagName !== "SCRIPT" && c.setAttribute("inert", ""));
     modal.classList.remove("hidden");
-    $("[data-ia-modal-cancelar]", modal).focus();
+    (opts.salir ? salir : $("[data-ia-modal-cancelar]", modal)).focus();
     render();
     state.poll = setInterval(refresh, POLL_MS);
     state.tick = setInterval(render, 1000);
   }
 
-  document.addEventListener("click", (e) => {
+  document.addEventListener("click", async (e) => {
     const t = e.target;
     if (!state || !t.closest) return;
     if (t.closest("[data-ia-modal-cancelar]")) {
       const id = state.job.job_id;
+      if (state.opts.salir && window.ForgeConfirm) {
+        const ok = await window.ForgeConfirm.ask({
+          title: "¿Cancelar lo que se está haciendo?",
+          message: "Lo que ya se hizo queda guardado. Si solo querés irte, tocá «Salir y volver más tarde».",
+          confirmLabel: "Sí, cancelar",
+        });
+        if (!ok || !state || state.job.job_id !== id) return; // pudo terminar mientras preguntaba
+      }
       fetch(`${API}/jobs/${id}/cancel`, { method: "POST" }).catch(() => {}).finally(close);
     } else if (t.closest("[data-ia-modal-cerrar]")) close();
   });

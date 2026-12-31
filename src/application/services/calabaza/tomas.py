@@ -17,8 +17,16 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 from src.application.services.calabaza.audio import ff
-from src.application.services.calabaza.config import WORKFLOWS, Biblioteca, Config, prompt
+from src.application.services.calabaza.config import (
+    WORKFLOWS,
+    Biblioteca,
+    Config,
+    prompt,
+    prompt_banco,
+)
 from src.application.services.calabaza.estado import Estado, Toma, Tramo
+from src.application.services.calabaza.plan import hojita_de
+from src.infrastructure.adapters.muneco.client import MunecoPort
 
 
 def cuadros_ltx(segundos: float, fps: int) -> int:
@@ -71,6 +79,83 @@ def escala(toma: Path, cabeza: tuple[float, float, float, float]) -> float:
     return round(_naranja(ib.crop(caja)) / (_naranja(ia.crop(caja)) or 1), 2)
 
 
+def _tapa(im: Image.Image, tono: tuple[int, int], sat: int, luz: int) -> Image.Image:
+    h, s, v = im.convert("HSV").split()
+    m = ImageChops.multiply(
+        h.point(lambda x: 255 if tono[0] < x < tono[1] else 0),
+        s.point(lambda x: 255 if x > sat else 0),
+    )
+    return ImageChops.multiply(m, v.point(lambda x: 255 if x > luz else 0))
+
+
+def _de_punta_a_punta(perfil: bytes, corte: float) -> tuple[int, int]:
+    """Dónde empieza y dónde termina lo que pasa de `corte` × el máximo."""
+    minimo = max(perfil) * corte
+    pasan = [i for i, v in enumerate(perfil) if v > minimo]
+    return (pasan[0], pasan[-1] + 1) if pasan else (0, 0)
+
+
+def _boca_violeta(im: Image.Image) -> float:
+    """Cuánto brilla de violeta la boca, en milésimos de la cabeza.
+
+    La cabeza se busca por su naranja fuerte: con uno más flojo entra el fondo con velas de los
+    planos de lejos, y se terminaba midiendo la capa (Spec-920). Ese naranja llega hasta arriba
+    de los dientes; de ahí para abajo está la boca."""
+    w, h = im.size
+    x = int(w * 0.3)
+    naranja = _tapa(im, (8, 24), 170, 100).crop((x, 0, int(w * 0.745), int(h * 0.737)))
+    x0, x1 = _de_punta_a_punta(
+        naranja.resize((naranja.width, 1), Image.Resampling.BOX).tobytes(), 0.3
+    )
+    if x1 - x0 < 2:
+        return 0.0
+    cabeza = naranja.crop((x0, 0, x1, naranja.height))
+    y0, y1 = _de_punta_a_punta(
+        cabeza.resize((1, cabeza.height), Image.Resampling.BOX).tobytes(), 0.12
+    )
+    ancho, alto = x1 - x0, y1 - y0
+    if alto < 2:
+        return 0.0
+    caja = (
+        int(x + x0 + ancho * 0.15),
+        int(y0 + alto * 0.86),
+        int(x + x1 - ancho * 0.03),
+        int(y0 + alto * 1.2),
+    )
+    return 1000 * _tapa(im, (165, 225), 100, 85).crop(caja).histogram()[255] / (ancho * alto)
+
+
+def violeta(toma: Path) -> float:
+    """El peor momento de la toma: a veces LTX le prende la boca por dentro, como los ojos
+    (Spec-910). El promedio no sirve: con la boca cerrada a ratos, se diluye."""
+    with tempfile.TemporaryDirectory() as tmp:
+        ff("-i", toma, "-vf", "fps=8", Path(tmp) / "%03d.png")
+        medidas = [
+            _boca_violeta(Image.open(p).convert("RGB")) for p in sorted(Path(tmp).glob("*.png"))
+        ]
+    return round(max(medidas, default=0.0), 2)
+
+
+def guia_del_muneco(tramo: Tramo, carpeta: Path) -> Path:
+    return carpeta / "guias" / f"{tramo.clave}_muneco.mp4"
+
+
+async def mover_muneco(
+    muneco: MunecoPort, estado: Estado, tramo: Tramo, carpeta: Path, cfg: Config
+) -> None:
+    """La guía de profundidad del tramo, si todavía no está: la misma para todas sus semillas."""
+    destino = guia_del_muneco(tramo, carpeta)
+    if destino.exists():
+        return
+    o = estado.oraciones[tramo.oracion]
+    with tempfile.TemporaryDirectory() as tmp:
+        voz = Path(tmp) / "voz.wav"
+        ff("-ss", f"{tramo.desde_o:.3f}", "-t", f"{tramo.hasta_o - tramo.desde_o:.3f}",
+           "-i", carpeta / o.archivo, "-af", "apad", "-t", f"{tramo.dura:.3f}",
+           "-ac", 1, "-sample_fmt", "s16", voz)  # fmt: skip
+        await muneco.guia(hojita_de(tramo), voz, cuadros_ltx(tramo.dura, cfg.tomas.fps), destino)
+
+
 def vista(
     estado: Estado, tramo: Tramo, toma: Path, carpeta: Path, cfg: Config, destino: Path
 ) -> None:
@@ -105,7 +190,9 @@ async def hacer_toma(
         await comfy.correr_video(
             cfg.tomas.receta,
             {
-                "prompt": prompt(tramo.plano),
+                "prompt": prompt_banco(tramo.plano, hojita_de(tramo)["gesto"])
+                if tramo.movimiento
+                else prompt(tramo.plano),
                 "segundos": round(tramo.dura, 3),
                 "ancho_1": cfg.tomas.ancho_1,
                 "alto_1": cfg.tomas.alto_1,
@@ -114,12 +201,16 @@ async def hacer_toma(
                 "escala_audio": cfg.tomas.escala_audio,
                 "prefijo": "spec830/calabaza",
             },
-            {"imagen": bib.archivo(pose), "audio": guia(estado, tramo, carpeta, cfg)},
+            {"imagen": bib.archivo(pose), "audio": guia(estado, tramo, carpeta, cfg)}
+            | ({"guia": guia_del_muneco(tramo, carpeta)} if tramo.movimiento else {}),
             destino,
             WORKFLOWS,
         )
     segundos = round(time.monotonic() - inicio, 1)
     e = await asyncio.to_thread(escala, destino, pose.cabeza)
+    enciende = (
+        bool(tramo.movimiento) and await asyncio.to_thread(violeta, destino) > cfg.banco.violeta_max
+    )
     await asyncio.to_thread(
         vista, estado, tramo, destino, carpeta, cfg, carpeta / f"{nombre}_ver.mp4"
     )
@@ -128,7 +219,8 @@ async def hacer_toma(
         archivo=f"{nombre}.mp4",
         ver=f"{nombre}_ver.mp4",
         escala=e,
-        sirve=e <= cfg.tomas.zoom_max,
+        sirve=e <= cfg.tomas.zoom_max and not enciende,
+        violeta=enciende,
         segundos=segundos,
     )
     estado.de(tramo).tomas.append(toma)

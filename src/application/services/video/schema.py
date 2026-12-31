@@ -38,4 +38,6 @@ class PaqueteIA(BaseModel):
     bloques: list[BloqueIA]
     momentos: list[MomentoIA]
     intro: str
-    outro: str
+    # Spec-920: dos versiones, una con cada broma; Lucas elige.
+    outro_publico: str
+    outro_consejo: str

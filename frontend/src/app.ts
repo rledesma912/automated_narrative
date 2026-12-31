@@ -3,6 +3,7 @@ import path from "path";
 import router from "./routes";
 import { createApiProxy } from "./middleware/api_proxy";
 import { getEnvironment, tableroHabilitado } from "./utils/environment";
+import { situacion } from "./utils/situacion";
 import { rutas } from "./utils/rutas";
 import { assetVersion } from "./utils/assets";
 
@@ -18,6 +19,8 @@ app.locals.assetVersion = assetVersion();
 
 // Spec-630 B1: las URLs que se arman en más de una vista (editar una historia).
 app.locals.rutas = rutas;
+// Spec-900: los rótulos de «en qué anda» cada pieza del video.
+app.locals.situacion = situacion;
 
 // Spec-221: proxy /api/* → backend FastAPI. Debe ir ANTES de los body parsers
 // (urlencoded/json) para no consumir el cuerpo de POST/PATCH antes del reenvío.

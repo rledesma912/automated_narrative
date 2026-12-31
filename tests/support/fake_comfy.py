@@ -67,7 +67,9 @@ class FakeComfy:
 
         self.llamadas.append(f"{receta}:{valores['semilla']}")
         assert (carpeta / receta / "workflow.api.json").exists()
-        assert set(entradas) == {"imagen", "audio"}
+        # Spec-910: con el banco de movimientos, además la guía del muñeco.
+        guia = {"guia"} if receta == "ltx_guia" else set()
+        assert set(entradas) == {"imagen", "audio"} | guia
         destino.parent.mkdir(parents=True, exist_ok=True)
         im = Image.open(entradas["imagen"]).convert("RGB").resize((832, 448))
         segundos = valores["cuadros"] / 24

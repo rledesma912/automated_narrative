@@ -24,9 +24,9 @@ describe("armar-guion", () => {
     const d = deps();
     await guion.run(boton(), d);
     expect(d.confirm).toHaveBeenCalledWith({
-      title: "¿Armar el guion para el video?",
+      title: "¿Empezar el video?",
       message: "Tarda ≈ 2 min.",
-      confirmLabel: "Armar el guion",
+      confirmLabel: "Empezar",
     });
   });
 
@@ -48,7 +48,7 @@ describe("armar-guion", () => {
     expect(d.clearError).toHaveBeenCalled();
     const [job, opciones] = d.modal.mock.calls[0];
     expect(job).toEqual({ job_id: "j-1" });
-    expect(opciones.titulo).toBe("Armando el guion para el video…");
+    expect(opciones.titulo).toBe("Empezando el video…");
     opciones.onDone();
     expect(d.go).toHaveBeenCalledWith("/historia/s-1/relatos/n-1/video");
   });
@@ -63,6 +63,6 @@ describe("armar-guion", () => {
   it("otro error: probá de nuevo", async () => {
     const d = deps({ fetch: vi.fn(async () => ({ status: 500, json: async () => ({}) })) });
     expect(await guion.run(boton(), d)).toBe("error");
-    expect(d.error).toHaveBeenCalledWith("No se pudo armar el guion. Probá de nuevo.");
+    expect(d.error).toHaveBeenCalledWith("No se pudo empezar el video. Probá de nuevo.");
   });
 });

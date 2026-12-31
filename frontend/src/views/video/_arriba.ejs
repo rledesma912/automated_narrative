@@ -1,0 +1,16 @@
+<%/*
+  Spec-900 §3.3: lo de arriba de una pieza: volver a la historia, el título y los avisos.
+  Abre el contenedor [data-video]; lo cierra _abajo.ejs. Entrada: story, relato, pieza,
+  tituloPieza, base; `avisos` (opcional, false = sin los avisos del relato).
+*/%>
+<% const rearmarDetalle = include('_rearmar_detalle', { estimateLabels: locals.estimateLabels }).trim(); %>
+<div class="<%= pieza === 'intro' || pieza === 'outro' ? 'max-w-4xl gap-4' : 'max-w-6xl gap-6' %> mx-auto flex flex-col" data-video data-pagina="<%= locals.pagina || pieza %>" data-pieza-abierta="<%= pieza %>"
+     data-story-id="<%= story.id %>" data-narrative-id="<%= relato.id %>"
+     <% if (story.ia_disponible !== false) { %>data-rearmar-detalle="<%= rearmarDetalle %>"<% } %>>
+  <div class="flex flex-col gap-2">
+    <a href="<%= base %>/video" class="text-sm text-forge-muted hover:text-forge-accent flex items-center gap-2 w-fit" data-volver>
+      <i data-lucide="arrow-left" class="w-4 h-4"></i> <%= story.title || 'Sin título' %>
+    </a>
+    <h2 class="heading-forge-lg"><%= tituloPieza %></h2>
+  </div>
+  <% if (locals.avisos !== false) { %><div class="flex flex-col gap-3 empty:hidden" data-avisos-paquete></div><% } %>

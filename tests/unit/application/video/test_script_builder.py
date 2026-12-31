@@ -12,8 +12,8 @@ CONTENT = (
     "## Acto 2\n\nBajé a mirar el motor.\n\nHabía siluetas entre los troncos.\n\nSubí al camión."
 )
 ACTS = narrative_acts.split(CONTENT)
-INTRO = " ".join(["Bienvenidos a mi cripta, pónganse cómodos."] * 10)  # 60 palabras
-OUTRO = " ".join(["Conozco a algunos de ustedes, no me quedaría."] * 15) + " Buenas noches."
+INTRO = " ".join(["Bienvenidos a mi cripta, pónganse cómodos."] * 5)  # 30 palabras
+OUTRO = " ".join(["Conozco a algunos de ustedes, no me quedaría."] * 6) + " Buenas noches."
 
 
 def _builder() -> VideoScriptBuilder:
@@ -60,7 +60,8 @@ def _momentos() -> list[MomentoIA]:
 
 
 def _paquete(**cambios) -> PaqueteIA:
-    datos = dict(narra="hombre", bloques=_bloques(), momentos=_momentos(), intro=INTRO, outro=OUTRO)
+    datos = dict(narra="hombre", bloques=_bloques(), momentos=_momentos(), intro=INTRO)
+    datos.update(outro_publico=OUTRO, outro_consejo=OUTRO)
     datos.update(cambios)
     return PaqueteIA(**datos)
 
@@ -123,9 +124,20 @@ def test_prompt_con_una_persona_pero_no_las_negadas():
 
 def test_el_outro_puede_cerrar_con_otra_despedida_y_se_chequean_los_largos():
     # Spec-830: «Buenas noches» ya no es obligatorio; cada relato puede despedirse distinto.
-    problems = _builder().check(_paquete(intro="Hola.", outro=OUTRO + " Chau."), ACTS)
+    problems = _builder().check(_paquete(intro="Hola.", outro_consejo=OUTRO + " Chau."), ACTS)
     assert not any("Buenas noches" in p for p in problems)
-    assert "La intro tiene 1 palabras: tiene que tener entre 50 y 80." in problems
+    assert "La intro tiene 1 palabras: tiene que tener entre 25 y 35." in problems
+    # Spec-920: cada versión del outro se chequea aparte.
+    problems = _builder().check(_paquete(outro_consejo=OUTRO * 3), ACTS)
+    assert len(problems) == 1 and "outro_consejo" in problems[0]
+
+
+def test_quedan_las_dos_versiones_del_outro_y_va_la_primera():
+    otro = OUTRO.replace("Conozco", "Aconsejo")
+    paquete = _paquete(outro_consejo=otro)
+    script = _builder().build(paquete, ACTS, uuid.uuid4(), CONTENT)
+    assert script.calabaza.outro == OUTRO
+    assert script.calabaza.outros == {"publico": OUTRO, "consejo": otro}
 
 
 def test_armar_el_paquete():

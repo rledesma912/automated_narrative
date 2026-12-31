@@ -1,0 +1,5 @@
+<%/* Spec-900 §3.3 (Spec-610 §3.7.2): «El texto para leer». Lo dibuja public/js/video-lectura.js. */%>
+<%- include('_arriba') %>
+  <section class="card-forge !p-5 flex flex-wrap gap-x-10 gap-y-4" aria-label="Quién lee y cuánto dura" data-resumen></section>
+  <section data-panel="guion" class="flex flex-col gap-4"></section>
+<%- include('_abajo', { scripts: ['video-lectura'] }) %>
