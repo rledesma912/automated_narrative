@@ -1,0 +1,10 @@
+# Tramo 1 del intro. Las claves, en intro_2.yaml.
+tramo: 1
+pose: bienvenida_medio
+gesto: "he bows his head slightly like a host while his free gloved hand comes from the side to rest on his chest."
+indicaciones:
+  - {a: 0.0, gira: 0, asiente: 0, ladea: 0, mira: [0, 0], acerca: 0, mano: 0, brazo: abierta}
+  - {a: 0.45, brazo: abierta}
+  - {a: 0.9, asiente: -3, ladea: 3}
+  - {a: 1.75, brazo: pecho}  # «la cripta»: la reverencia de quien recibe
+  - {a: 1.9, asiente: 9, ladea: -2, acerca: 0.8}

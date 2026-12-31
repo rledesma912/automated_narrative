@@ -1,0 +1,25 @@
+[Unit]
+Description=El muñeco de la Calabaza (Spec-910): las guías de sus tomas con Blender
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/LLM
+
+[Service]
+Type=simple
+User=@USUARIO@
+Group=@USUARIO@
+WorkingDirectory=@CARPETA@
+Environment=PYTHONUNBUFFERED=1
+Environment=BLENDER=@BLENDER@
+Environment=MUNECO_HOST=0.0.0.0
+Environment=MUNECO_PUERTO=8060
+ExecStart=/usr/bin/python3 -m muneco.servidor
+# Firewall solo para el 8060, como ComfyUI: loopback + Docker sí, LAN no ("+" = como root)
+ExecStartPre=+/bin/sh -c 'iptables -C INPUT -p tcp --dport 8060 ! -i lo ! -s 172.16.0.0/12 -j DROP 2>/dev/null || iptables -I INPUT -p tcp --dport 8060 ! -i lo ! -s 172.16.0.0/12 -j DROP'
+ExecStopPost=+/bin/sh -c 'iptables -D INPUT -p tcp --dport 8060 ! -i lo ! -s 172.16.0.0/12 -j DROP 2>/dev/null; true'
+Restart=on-failure
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
