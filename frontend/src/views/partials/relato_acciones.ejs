@@ -28,14 +28,14 @@ const off = 'opacity-40 cursor-not-allowed';
   <% if (relato.hasVideoScript) { %>
     <a href="/historia/<%= story.id %>/relatos/<%= relato.id %>/video" class="btn-forge-outline-sm cursor-pointer" data-para-el-video="<%= relato.id %>">
       <i data-lucide="clapperboard" class="w-4 h-4"></i>
-      Para el video
+      El video
     </a>
   <% } else { %>
     <button <%- (((locals.state || locals.story || {}).ia_disponible === false) ? 'data-ia-apagada disabled' : '') %> type="button" class="btn-forge-outline-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" <%= regen ? 'disabled' : '' %>
             data-armar-guion="<%= relato.id %>" data-story-id="<%= story.id %>"
-            data-detalle="<%= guionEstimate ? `Tarda ${guionEstimate}. ` : '' %>La IA reparte el relato en bloques para leer, escribe lo que dice la calabaza y arma lo que va en pantalla. El relato no cambia.">
+            data-detalle="La IA lee el relato y escribe lo que dice la Calabaza y lo que va en pantalla. El relato no cambia.<%= guionEstimate ? ` Tarda ${guionEstimate}.` : '' %>">
       <i data-lucide="clapperboard" class="w-4 h-4"></i>
-      Armar el guion para el video
+      Empezar el video
     </button>
   <% } %>
   <%/* Spec-790: las miniaturas de la historia. */%>
@@ -64,8 +64,8 @@ const off = 'opacity-40 cursor-not-allowed';
   <%/* Spec-630 B21: el guion está en otra versión; armar acá haría uno nuevo. */%>
   <% if (!relato.hasVideoScript && relato.guionEn) { %>
     <p class="nota-forge nota-forge--info w-full" data-guion-en-otra="<%= relato.guionEn.id %>">
-      El guion para el video está en la versión del <%= relato.guionEn.fecha %>.
-      <a href="/historia/<%= story.id %>/relatos/<%= relato.guionEn.id %>/video" class="nota-forge__accion">Ver el guion</a>
+      El video está hecho con la versión del <%= relato.guionEn.fecha %>.
+      <a href="/historia/<%= story.id %>/relatos/<%= relato.guionEn.id %>/video" class="nota-forge__accion">Ver el video</a>
     </p>
   <% } %>
   <p class="hidden nota-forge nota-forge--error w-full" role="alert" data-guion-error="<%= relato.id %>"></p>

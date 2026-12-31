@@ -70,7 +70,7 @@ test("«El relato» y «Mis historias» marcan el corto", async ({ page }) => {
   await expect(card.locator("[data-corto]")).toHaveText("Corto");
 });
 
-test("S4: corregir y armar el guion del corto usan su largo (6–8 min)", async ({ page }) => {
+test("S4: corregir y empezar el video del corto usan su largo (6–8 min)", async ({ page }) => {
   await page.goto(`/historia/${sid}/relatos`);
   const narrativeId = await page.locator("[data-relato-panel].active").getAttribute("data-relato-panel");
 
@@ -79,8 +79,9 @@ test("S4: corregir y armar el guion del corto usan su largo (6–8 min)", async 
 
   await page.goto(`/historia/${sid}/relatos`);
   await page.locator(`[data-acciones-version="${narrativeId}"] [data-armar-guion]`).click();
-  await page.locator("#forge-confirm").getByRole("button", { name: "Armar el guion" }).click();
+  await page.locator("#forge-confirm").getByRole("button", { name: "Empezar" }).click();
   await page.waitForURL(new RegExp(`/relatos/${narrativeId}/video$`), { timeout: 20_000 });
+  await page.locator('[data-abrir="lectura"]').click();
   await expect(page.locator("[data-bloque]").first()).toBeVisible();
 });
 

@@ -1,0 +1,290 @@
+# El banco de movimientos de la Calabaza presentadora (Spec-910, aprobados por el usuario).
+# Lo valida `src/application/services/calabaza/banco.py`; los gestos del brazo, en gestos.json.
+#   uso: para qué frase sirve · nombre: lo que ve Lucas · gesto: lo que lee LTX (en inglés, en positivo)
+#   articula: el brazo con codo y muñeca (los nuevos van siempre así)
+#   pose + arranca: la imagen de arranque y el gesto del brazo que la iguala (solo pecho y senala:
+#     con otra, la mano del muñeco no coincide con la foto y LTX deja un dedo de más)
+#   pasos: segundos contados desde la palabra fuerte (0) · cierre: contados desde el final de la frase
+#   gira / asiente / ladea: grados de la cabeza · mira: ojos · acerca: 0 a 1 · brazo: gesto · tarda: s en llegar
+movimientos:
+  # ── Saludar ──
+  reverencia:
+    uso: saludar
+    nombre: La reverencia
+    pose: quieto_medio
+    arranca: pecho
+    gesto: "with his free gloved hand resting on his chest, he bows slightly like a host and rises again."
+    pasos:
+      - {a: 0.0, asiente: 11, ladea: -3, acerca: 1}
+      - {a: 1.3, asiente: -3, ladea: 3, acerca: 0.2}
+  brazo_abierto:
+    articula: true
+    uso: saludar
+    nombre: Bienvenidos
+    pose: quieto_medio
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and opens wide to the side in welcome."
+    pasos:
+      - {a: 0.0, brazo: abierta}
+      - {a: 0.1, asiente: -4, gira: 6, ladea: 4}
+      - {a: 1.5, asiente: 3, gira: -5, ladea: -2, acerca: 0.5}
+  # ── Contar ──
+  charla:
+    uso: contar
+    nombre: Contando
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he talks with his free gloved hand in front of him, marking his words with small calm gestures."
+    pasos:
+      - {a: 0.0, brazo: charla}
+      - {a: 0.1, gira: -5, asiente: 3, ladea: -3, acerca: 0.4}
+      - {a: 0.9, brazo: charla_b, tarda: 0.8}
+      - {a: 1.3, gira: 6, asiente: 0, ladea: 3}
+      - {a: 1.9, brazo: charla, tarda: 0.9}
+      - {a: 2.5, gira: -2, asiente: 4, ladea: -2}
+  secreto:
+    uso: contar
+    nombre: El secreto
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he leans in and raises his free gloved hand beside his mouth, as if sharing a secret."
+    pasos:
+      - {a: 0.0, brazo: secreto}
+      - {a: 0.2, gira: -7, asiente: 4, ladea: 5, acerca: 1}
+      - {a: 1.6, gira: 5, asiente: 6, ladea: 7}
+  a_lo_lejos:
+    articula: true
+    uso: contar
+    nombre: Allá a lo lejos
+    pose: quieto_medio
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and points far away to the side while he looks there."
+    pasos:
+      - {a: 0.0, brazo: lejos}
+      - {a: 0.1, gira: 17, asiente: -5, ladea: 2, mira: [0.9, 0.4]}
+      - {a: 1.7, gira: -3, asiente: 3, ladea: -3, mira: [0, 0], acerca: 0.5}
+    cierre:
+      - {a: -0.1, brazo: pecho}
+  # ── Advertir ──
+  dedo:
+    articula: true
+    uso: advertir
+    nombre: El dedo de advertencia
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and raises one warning finger."
+    pasos:
+      - {a: 0.0, brazo: advierte}
+      - {a: 0.1, asiente: 6, ladea: -4, acerca: 0.7}
+      - {a: 1.6, gira: -6, asiente: 3, ladea: -7, acerca: 1}
+  alto:
+    articula: true
+    uso: advertir
+    nombre: Alto ahí
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand rises palm forward in a stop gesture while he slowly shakes his head."
+    pasos:
+      - {a: -0.9, gira: -7, asiente: 3}
+      - {a: 0.0, brazo: frena}
+      - {a: 0.2, gira: 9, asiente: 4}
+      - {a: 1.2, gira: -9, asiente: 3, acerca: 0.6}
+      - {a: 2.3, gira: 3, asiente: 5}
+  # ── Preguntar ──
+  encoge:
+    uso: preguntar
+    nombre: ¿Y qué querés que haga?
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand opens low to the side, palm up, in a shrug while he tilts his head."
+    pasos:
+      - {a: 0.0, brazo: encoge}
+      - {a: 0.1, asiente: -3, ladea: 9}
+      - {a: 1.6, asiente: 2, ladea: 6, gira: -4, acerca: 0.3}
+    cierre:
+      - {a: -0.1, brazo: pecho}
+  # ── Al público ──
+  vos:
+    uso: señalar al público
+    nombre: Te hablo a vos
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and points at the camera."
+    pasos:
+      - {a: 0.0, brazo: senala}
+      - {a: 0.1, asiente: 6, ladea: -5, acerca: 1}
+      - {a: 1.7, asiente: 3, ladea: -8, gira: -3}
+  vengan:
+    uso: señalar al público
+    nombre: Vengan
+    pose: senala_cerca
+    arranca: senala
+    gesto: "his free gloved hand points at the camera and then beckons the viewer to come closer, curling his fingers."
+    pasos:
+      - {a: -0.6, brazo: ven, tarda: 1.0}
+      - {a: 0.0, brazo: ven_ya, tarda: 0.6}
+      - {a: 0.2, asiente: 5, ladea: 6, acerca: 0.8}
+      - {a: 0.65, brazo: ven, tarda: 0.65}
+      - {a: 1.3, brazo: ven_ya, tarda: 0.65}
+      - {a: 1.7, asiente: 2, ladea: 2, gira: -5}
+      - {a: 1.95, brazo: ven, tarda: 0.65}
+  # ── Remate ──
+  puno:
+    uso: remate
+    nombre: Cierra el puño
+    pose: senala_cerca
+    arranca: senala
+    gesto: "his free gloved hand points at the camera, holds, and then slowly closes into a fist."
+    pasos:
+      - {a: 0.0, brazo: puno, tarda: 1.0}
+      - {a: 0.2, asiente: 5, ladea: -4, acerca: 0.8}
+      - {a: 2.0, asiente: 1, ladea: -9, gira: -5, acerca: 1}
+  mirada:
+    uso: remate
+    nombre: La mirada fija
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he barely moves: his free gloved hand stays on his chest while he slowly tilts his head and stares at the camera."
+    pasos:
+      - {a: 0.0, asiente: 5, acerca: 0.5}
+      - {a: 2.2, asiente: 7, ladea: 11, acerca: 1}
+  descarta:
+    uso: remate
+    nombre: Bah, no pasa nada
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and waves the matter away to the side, then relaxes."
+    pasos:
+      - {a: -0.2, brazo: charla, tarda: 1.1}
+      - {a: 0.7, brazo: descarta, tarda: 0.9}
+      - {a: 0.8, gira: -9, asiente: -2, ladea: -6, mira: [-0.6, 0.1]}
+      - {a: 2.2, gira: 4, asiente: 4, ladea: 3, mira: [0, 0], brazo: pecho}
+  # ── Presentar el título ──
+  presenta:
+    uso: presentar
+    nombre: Les presento
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and opens low to the side to present the title."
+    pasos:
+      - {a: -0.9, asiente: 7, ladea: 2}
+      - {a: 0.0, brazo: presenta}
+      - {a: 0.2, asiente: -4, gira: 6, ladea: -3, mira: [0.3, 0.1]}
+      - {a: 1.9, asiente: 5, gira: -2, ladea: -5, mira: [0, 0], acerca: 1}
+  # ── Despedirse ──
+  despedida:
+    articula: true
+    uso: despedirse
+    nombre: Buenas noches
+    pose: quieto_medio
+    arranca: pecho
+    gesto: "his free gloved hand leaves his chest and waves goodbye slowly from side to side."
+    pasos:
+      - {a: 0.0, brazo: chau_a}
+      - {a: 0.1, asiente: 3, ladea: 4}
+      - {a: 0.6, brazo: chau_b, tarda: 0.6}
+      - {a: 1.2, brazo: chau_a, tarda: 0.6}
+      - {a: 1.4, asiente: 4, ladea: -4, acerca: 0.4}
+      - {a: 1.8, brazo: chau_b, tarda: 0.6}
+      - {a: 2.4, brazo: chau_a, tarda: 0.6}
+  # ── Segunda tanda, con el brazo articulado ──
+  barrido:
+    articula: true
+    uso: contar
+    nombre: Imaginen el lugar
+    pose: quieto_medio
+    arranca: pecho
+    gesto: "his free gloved hand sweeps slowly from the center to the side, palm forward, painting the scene in the air."
+    pasos:
+      - {a: -0.6, brazo: barre_a, tarda: 1.1}
+      - {a: -0.5, gira: -7, asiente: 2, mira: [-0.4, 0.1]}
+      - {a: 0.9, brazo: barre_b, tarda: 1.5}
+      - {a: 1.0, gira: 11, asiente: -3, ladea: 4, mira: [0.6, 0.2]}
+      - {a: 2.3, gira: 0, asiente: 3, ladea: -3, mira: [0, 0], acerca: 0.5}
+  menton:
+    articula: true
+    uso: preguntar
+    nombre: Pensándolo
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he brings his free gloved hand to his chin, thinking, and tilts his head."
+    pasos:
+      - {a: 0.0, brazo: menton}
+      - {a: 0.1, gira: -8, asiente: -2, ladea: 6, mira: [-0.5, 0.5]}
+      - {a: 1.6, gira: 3, asiente: 4, ladea: -5, mira: [0, 0], acerca: 0.6}
+  atras:
+    articula: true
+    uso: contar
+    nombre: Eso quedó atrás
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand rises in a fist with the thumb pointing back over his shoulder."
+    pasos:
+      - {a: 0.0, brazo: atras}
+      - {a: 0.1, gira: 10, asiente: -2, ladea: 7, mira: [0.6, 0.1]}
+      - {a: 1.6, gira: -4, asiente: 4, ladea: 2, mira: [0, 0], acerca: 0.5}
+  calma:
+    articula: true
+    uso: advertir
+    nombre: Despacio
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand presses the air down twice, palm down, asking for calm."
+    pasos:
+      - {a: -0.5, brazo: calma_a, tarda: 1.2}
+      - {a: 0.1, brazo: calma_b, tarda: 0.6}
+      - {a: 0.2, asiente: 7, ladea: -2, acerca: 0.5}
+      - {a: 0.8, brazo: calma_a, tarda: 0.7}
+      - {a: 0.9, asiente: 1}
+      - {a: 1.4, brazo: calma_b, tarda: 0.6}
+      - {a: 1.5, asiente: 8, ladea: 4, acerca: 0.9}
+  poquito:
+    articula: true
+    uso: contar
+    nombre: Así de poquito
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand shows a tiny amount between thumb and index finger."
+    pasos:
+      - {a: 0.0, brazo: poquito}
+      - {a: 0.1, gira: 5, asiente: 5, ladea: 8, mira: [0.4, -0.1], acerca: 0.7}
+      - {a: 1.6, gira: -3, asiente: 3, ladea: 4, mira: [0, 0], acerca: 1}
+  garra:
+    articula: true
+    uso: remate
+    nombre: La garra
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "his free gloved hand rises like a claw and slowly closes into a fist."
+    pasos:
+      - {a: -0.4, brazo: garra, tarda: 1.2}
+      - {a: -0.3, asiente: -4, ladea: 3}
+      - {a: 1.1, brazo: aprieta, tarda: 1.1}
+      - {a: 1.2, asiente: 7, ladea: -6, acerca: 1}
+  cuenta:
+    articula: true
+    uso: contar
+    nombre: Uno, dos, tres
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he counts one, two, three with the fingers of his free gloved hand."
+    pasos:
+      - {a: 0.0, brazo: uno}
+      - {a: 0.1, asiente: 4, ladea: -3}
+      - {a: 0.9, brazo: dos, tarda: 0.6}
+      - {a: 1.0, asiente: 1, ladea: 2, gira: 4}
+      - {a: 1.8, brazo: tres, tarda: 0.6}
+      - {a: 1.9, asiente: 6, ladea: -4, gira: -3, acerca: 0.7}
+  ola:
+    articula: true
+    uso: remate
+    nombre: Los dedos uno por uno
+    pose: quieto_cerca
+    arranca: pecho
+    gesto: "he raises his open gloved hand and slowly closes his fingers one by one."
+    pasos:
+      - {a: -0.5, brazo: ola_a, tarda: 1.2}
+      - {a: -0.4, asiente: 0, ladea: 4}
+      - {a: 0.4, brazo: ola_b, tarda: 0.8}
+      - {a: 1.1, brazo: ola_c, tarda: 0.7}
+      - {a: 1.2, asiente: 6, ladea: -7, acerca: 1}

@@ -34,9 +34,15 @@ class Intro(BaseModel):
     guia: str
 
 
+class Versiones(BaseModel):
+    publico: str
+    consejo: str
+
+
 class Outro(BaseModel):
     palabras: Rango
     forma: list[str] = Field(min_length=1)
+    versiones: Versiones  # Spec-920: qué broma lleva cada una
     cierre: str  # guía para la IA (Spec-830: ya no se exige «Buenas noches»)
 
 
@@ -44,6 +50,7 @@ class Presentador(BaseModel):
     nombre: str
     quien_es: str
     como_habla: str
+    oraciones: str
     intro: Intro
     outro: Outro
     formato_voz: str

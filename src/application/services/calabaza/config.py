@@ -20,6 +20,7 @@ class Voz(BaseModel):
     pausa_s: float
     cola_s: dict[str, float]
     espera_s: float
+    vram_necesaria_mb: float
 
 
 class Plan(BaseModel):
@@ -58,6 +59,14 @@ class Armado(BaseModel):
     oscurecer_cripta: float
 
 
+class ConBanco(BaseModel):
+    """Lo que cambia cuando las tomas copian al muñeco (Spec-910 P4)."""
+
+    tomas: dict
+    armado: dict
+    violeta_max: float
+
+
 class Estimado(BaseModel):
     voz_base_s: float
     voz_por_palabra_s: float
@@ -65,6 +74,8 @@ class Estimado(BaseModel):
     toma_por_segundo_s: float
     carga_modelo_s: float
     armar_s: float
+    guia_por_segundo_s: float
+    movimientos_s: float
 
 
 class Config(BaseModel):
@@ -72,7 +83,19 @@ class Config(BaseModel):
     plan: Plan
     tomas: Tomas
     armado: Armado
+    banco: ConBanco
     estimado: Estimado
+
+    def para(self, metodo: str) -> "Config":
+        """La config del método con que se hace este intro u outro (`Estado.metodo`)."""
+        if metodo != "banco":
+            return self
+        return self.model_copy(
+            update={
+                "tomas": self.tomas.model_copy(update=self.banco.tomas),
+                "armado": self.armado.model_copy(update=self.banco.armado),
+            }
+        )
 
 
 @lru_cache
@@ -80,10 +103,20 @@ def config() -> Config:
     return Config(**yaml.safe_load((CONFIG / "calabaza.yaml").read_text(encoding="utf-8")))
 
 
+def texto(nombre: str, **datos: object) -> str:
+    """Un texto de `config/calabaza/prompts/`, con sus datos."""
+    crudo = (CONFIG / "prompts" / f"{nombre}.md").read_text(encoding="utf-8").strip()
+    return crudo.format(**datos) if datos else crudo
+
+
 def prompt(plano: str) -> str:
     """Lo que lee LTX para una toma hablada en ese plano (en positivo, D8)."""
-    leer = lambda n: (CONFIG / "prompts" / f"{n}.md").read_text(encoding="utf-8").strip()  # noqa: E731
-    return leer("habla").format(plano=leer(f"plano_{plano}"))
+    return texto("habla", plano=texto(f"plano_{plano}"))
+
+
+def prompt_banco(plano: str, gesto: str) -> str:
+    """Lo mismo para una toma que copia al muñeco (Spec-910): además, qué hace con el brazo."""
+    return texto("habla_banco", plano=texto(f"plano_{plano}_banco"), gesto=gesto)
 
 
 # ── la biblioteca ────────────────────────────────────────────────────────────

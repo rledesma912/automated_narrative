@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { getStoryById, getRelatosForStory, getReadingSettings, getVideoScript, startActoRegeneration } from "../services/story.service";
+import { getStoryById, getRelatosForStory, getReadingSettings, startActoRegeneration } from "../services/story.service";
 import { splitActs, deOtroLargo } from "../utils/actos";
 import { renderPage } from "../utils/render";
 
@@ -126,37 +126,5 @@ export const corregirRelatoPage = async (req: Request, res: Response) => {
   } catch (error) {
     console.error(`Error al abrir la corrección de ${narrativeId}:`, error);
     res.status(500).send("No se pudo abrir el relato para corregir.");
-  }
-};
-
-/** Spec-610 §3.7.2: «Para el video», el paquete de una variante (guion, calabaza, mapa). */
-export const videoPage = async (req: Request, res: Response) => {
-  const storyId = req.params.storyId as string;
-  const narrativeId = req.params.narrativeId as string;
-  try {
-    const story = await getStoryById(storyId);
-    if (!story) return res.status(404).send("Historia no encontrada.");
-    const relato = (await getRelatosForStory(storyId)).find((r) => r.id === narrativeId);
-    if (!relato) return res.status(404).send("Relato no encontrado.");
-    const script = await getVideoScript(narrativeId);
-    if (!script) return res.redirect(`/historia/${storyId}/relatos`);
-    const actos = splitActs(relato.content).map((a) => ({
-      number: a.number,
-      name: a.name,
-      parrafos: a.text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean),
-    }));
-    res.setHeader("Cache-Control", "no-store");
-    await renderPage(res, "relatos/video", {
-      story,
-      relato,
-      script,
-      actos,
-      lectura: await getReadingSettings(actos.length, relato.structure), // Spec-650/750: según el largo del relato
-      title: `Para el video: «${story.title || "Sin título"}»`,
-      activePage: "video", // Spec-870: el menú marca «Para el video»
-    });
-  } catch (error) {
-    console.error(`Error al abrir el paquete de ${narrativeId}:`, error);
-    res.status(500).send("No se pudo abrir el guion para el video.");
   }
 };

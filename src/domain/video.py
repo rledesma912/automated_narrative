@@ -67,6 +67,9 @@ class PresenterLines(BaseModel):
 
     intro: str
     outro: str
+    # Spec-920: las dos versiones que propuso la IA (`publico`, `consejo`), para elegir. Vacío en
+    # los paquetes de antes.
+    outros: dict[str, str] = Field(default_factory=dict)
 
 
 class VideoScript(BaseModel):

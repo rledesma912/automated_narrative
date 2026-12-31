@@ -1,6 +1,6 @@
 /**
- * «Armar el guion para el video» (Spec-610), el mismo botón en «El relato» y en
- * «Para el video» (Spec-870). Todo [data-armar-guion="<narrative_id>"] con data-story-id
+ * «Empezar el video» (job `video_script`, Spec-610), el mismo botón en «El relato» y en
+ * «Videos» (Spec-870, Spec-900). Todo [data-armar-guion="<narrative_id>"] con data-story-id
  * y data-detalle:
  *   1. pregunta con ForgeConfirm;
  *   2. POST /api/v1/stories/{id}/jobs {kind: video_script, narrative_id};
@@ -18,16 +18,16 @@
   "use strict";
 
   const OCUPADA = "La IA ya está trabajando en esta historia: esperá a que termine.";
-  const FALLO = "No se pudo armar el guion. Probá de nuevo.";
+  const FALLO = "No se pudo empezar el video. Probá de nuevo.";
 
   /** Corre el flujo para un botón; `deps` reemplaza al navegador en los tests. */
   async function run(btn, deps) {
     const narrativeId = btn.dataset.armarGuion;
     const storyId = btn.dataset.storyId;
     const ok = await deps.confirm({
-      title: "¿Armar el guion para el video?",
+      title: "¿Empezar el video?",
       message: btn.dataset.detalle,
-      confirmLabel: "Armar el guion",
+      confirmLabel: "Empezar",
     });
     if (!ok) return "cancelado";
     deps.clearError();
@@ -42,8 +42,8 @@
     }
     const job = await resp.json();
     deps.modal(job, {
-      titulo: "Armando el guion para el video…",
-      detalle: "Reparte el relato en bloques, escribe la intro y el outro de la calabaza y arma lo que va en pantalla.",
+      titulo: "Empezando el video…",
+      detalle: "Escribe lo que dice la Calabaza en el intro y el outro, y lo que va en pantalla.",
       onDone: () => deps.go(`/historia/${storyId}/relatos/${narrativeId}/video`),
     });
     return "lanzado";

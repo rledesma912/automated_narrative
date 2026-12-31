@@ -1,0 +1,7 @@
+<%/*
+  Spec-900 §3.4: el intro o el outro de la Calabaza en cuatro pasos (lo que dice, la voz, las
+  tomas, el video). Se abre en el que sigue. Lo dibuja public/js/calabaza-video.js.
+*/%>
+<%- include('_arriba', { pagina: 'calabaza', avisos: false }) %>
+  <div data-cal-pantalla class="flex flex-col gap-4"></div>
+<%- include('_abajo', { scripts: ['calabaza-video'] }) %>

@@ -1,0 +1,8 @@
+<%/* Spec-900: cierra [data-video] y carga los datos y los scripts. `scripts`: los de la página. */%>
+  <%- include('../asistente/_guardado') %>
+</div>
+<%- include('../partials/ia_modal') %>
+<script type="application/json" id="video-datos"><%- JSON.stringify({ script, actos, lectura, calabaza, base }).replace(/</g, '\\u003c') %></script>
+<% ['tiempos', 'marcas', 'guardado', 'ia-modal', 'situacion', 'video-comun', ...scripts].forEach(s => { %>
+<script src="/js/<%= s %>.js?v=<%= locals.assetVersion || '' %>"></script>
+<% }) %>

@@ -178,6 +178,9 @@ class Settings(BaseSettings):
     banco_dir: str = "data/banco"
     calabaza_dir: str = ""
     audiogen_url: str = "http://localhost:8020/api/v1"
+    # Spec-910: el muñeco 3D que guía las tomas y el Whisper que dice cuándo cae cada palabra.
+    muneco_url: str = "http://localhost:8060"
+    whisper_url: str = "http://localhost:8055"
     # Spec-795: las entregas del tablero (vacío = `tablero/` al lado de la base de datos).
     tablero_dir: str = ""
 

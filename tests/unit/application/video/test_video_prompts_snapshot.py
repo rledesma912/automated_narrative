@@ -79,7 +79,9 @@ def test_el_prompt_trae_todas_sus_secciones():
         "La amenaza:",
         "LA CALABAZA DE LA CRIPTA (EL PRESENTADOR)",
         "OUTROS DE OTROS EPISODIOS",
-        "Me gusta pensar que Alejandro tuvo suerte.",
+        "Alejandro tuvo suerte",
+        "EL OUTRO, en dos versiones para elegir, cada una de 45 a 60 palabras",
+        "de 14 palabras como mucho",
         "LO QUE VA EN PANTALLA",
         "people, person",
         "entre 5 y 5 momentos",  # el relato tiene 5 párrafos: no pide más

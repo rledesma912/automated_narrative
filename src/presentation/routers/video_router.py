@@ -10,12 +10,17 @@ from pydantic import BaseModel
 
 from src.application.services import narrative_acts
 from src.application.services.beat_spec_repository import BeatSpecRepository
+from src.application.services.calabaza.config import CUALES
+from src.application.services.calabaza.config import config as calabaza_config
+from src.application.services.calabaza.servicio import leer_estado
+from src.application.services.calabaza.situacion import situacion, trabajo
 from src.application.services.structure import DEFAULT_STRUCTURE
 from src.application.services.video import pdf as video_pdf
 from src.application.services.video import state as video_state
 from src.application.services.video.config import estructura_del_relato, video_config
 from src.application.services.video.files import slug
 from src.application.services.video.historias import Version, elegir
+from src.application.services.video.script_builder import tope
 from src.domain.models import GeneratedNarrative
 from src.domain.video import Mark, VideoScript
 from src.infrastructure.database.repositories import (
@@ -52,16 +57,28 @@ async def get_historias_para_el_video() -> list[dict]:
     de su guion. Solo lectura (Spec-460)."""
     scripts = SQLVideoScriptRepository()
     narratives = SQLGeneratedNarrativeRepository()
-    trabajando = {str(job.story_id) for job in await SQLJobRepository().list_active()}
+    activos = {str(job.story_id): job for job in await SQLJobRepository().list_active()}
     resultado = []
     for h in elegir([Version(**fila) for fila in await scripts.versiones_con_relato()]):
         estado = None
+        piezas: dict[str, dict | None] = dict.fromkeys(CUALES)  # Spec-900: el intro y el outro
         if h.con_guion:
             nid = UUID(h.narrative_id)
             narrative = await narratives.get_by_id(nid)
             script = await scripts.get_by_narrative(nid)
             if narrative and script:
                 estado = video_state.state(script, narrative.content).estado
+                for cual in CUALES:
+                    hecho = leer_estado(h.narrative_id, cual)[0]
+                    tomas = calabaza_config().para(hecho.metodo).tomas
+                    piezas[cual] = situacion(
+                        hecho,
+                        getattr(script.calabaza, cual),
+                        narrative.title,
+                        por_tramo=tomas.por_tramo,
+                        intentos=tomas.intentos,
+                    ).model_dump()
+        job = activos.get(h.story_id)
         resultado.append(
             {
                 "story_id": h.story_id,
@@ -71,7 +88,9 @@ async def get_historias_para_el_video() -> list[dict]:
                 "con_guion": h.con_guion,
                 "estado": estado,
                 "nueva_sin_guion_id": h.nueva_sin_guion_id,
-                "trabajando": h.story_id in trabajando,  # la IA trabaja en la historia
+                "trabajando": job is not None,  # la IA trabaja en la historia
+                "trabajo": trabajo(job),
+                **piezas,
                 **ia_de(h.structure),
             }
         )
@@ -108,7 +127,13 @@ def _view(narrative: GeneratedNarrative, script: VideoScript) -> dict:
     data["estilo_imagen"] = video_config().biblia.estilo
     data["transiciones"] = video_config().biblia.transiciones
     data["lectores"] = [lector.nombre for lector in video_config().lectores.lectores]
-    data["cierre_fijo"] = video_config().presentador.cierre_fijo
+    presentador = video_config().presentador
+    data["cierre_fijo"] = presentador.cierre_fijo
+    # Spec-920: desde cuántas palabras «Lo que dice» avisa que quedó largo.
+    data["calabaza_tope"] = {
+        "intro": tope(presentador.intro.palabras.hasta),
+        "outro": tope(presentador.outro.palabras.hasta),
+    }
     data["tipos"] = {k: v.model_dump() for k, v in video_config().biblia.tipos.items()}
     return data
 

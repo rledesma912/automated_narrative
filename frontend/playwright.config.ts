@@ -14,8 +14,12 @@ import { defineConfig, devices } from "@playwright/test";
  * Con E2E_ENV=dev el frontend del harness corre como dev (Spec-540: tema «Latte»),
  * p. ej. para `E2E_ENV=dev CAPTURAS=latte npx playwright test visual-snapshots`.
  */
-const API_PORT = 8021;
-const UI_PORT = 3021;
+// Con E2E_CARRIL=1, 2… el arnés usa otros puertos y otra carpeta: dos mitades a la vez, p. ej.
+// `npx playwright test --shard=1/2` y `E2E_CARRIL=1 npx playwright test --shard=2/2 --output=…`.
+const CARRIL = Number(process.env.E2E_CARRIL ?? 0);
+const API_PORT = 8021 + CARRIL * 100;
+const UI_PORT = 3021 + CARRIL * 100;
+const E2E_DIR = CARRIL ? path.join(os.tmpdir(), `narrativeforge-e2e-${CARRIL}`) : os.tmpdir();
 const REPO_ROOT = path.resolve(__dirname, "..");
 const useHarness = !process.env.BASE_URL;
 
@@ -56,7 +60,7 @@ export default defineConfig({
           reuseExistingServer: false,
           timeout: 60 * 1000,
           env: {
-            E2E_DB: path.join(os.tmpdir(), "narrativeforge-e2e.db"),
+            E2E_DB: path.join(E2E_DIR, "narrativeforge-e2e.db"),
             E2E_LLM_DELAY: "0.15",
             E2E_API_PORT: String(API_PORT),
             PYTHONPATH: REPO_ROOT,

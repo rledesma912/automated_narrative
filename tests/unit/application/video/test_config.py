@@ -31,6 +31,10 @@ def test_la_config_del_repo_carga():
     assert config.lectura.palabras_por_minuto == 150
     assert "Buenas noches" in config.presentador.outro.cierre
     assert len(config.presentador.ejemplos_outro) == 3
+    # Spec-920: la IA imita el largo de los ejemplos, así que cumplen lo mismo que se le pide.
+    rango = config.presentador.outro.palabras
+    for ejemplo in config.presentador.ejemplos_outro:
+        assert rango.desde <= len(ejemplo.split()) <= rango.hasta
     assert set(config.biblia.mezcla) == {"imagen", "animacion", "video"}
     assert "no people" in config.biblia.estilo
 

@@ -7,6 +7,7 @@ voz:
   pausa_s: 0.3               # entre oraciones (lo que deja audiogen entre segmentos, S1)
   cola_s: {intro: 0.9, outro: 0.4}  # silencio después de la última oración
   espera_s: 600              # cuánto se espera un pedido a audiogen
+  vram_necesaria_mb: 8500    # con ComfyUI reteniendo 6 GB la voz fallaba al instante (Spec-910)
 
 plan:
   tramo_max_s: 6.0           # una toma más larga se aleja: se corta en el silencio del medio (S2d)
@@ -30,6 +31,18 @@ tomas:
   guia_filtro: "highpass=f=80,acompressor=threshold=-30dB:ratio=8:attack=5:release=80:makeup=8,loudnorm=I=-12:TP=-1"
   guia_hz: 16000
 
+# Spec-910: lo que cambia cuando las tomas copian al muñeco (los intros y outros nuevos).
+banco:
+  tomas:
+    receta: ltx_guia
+    ancho_1: 832             # una sola pasada, al tamaño final
+    alto_1: 448
+    semillas: [23, 37, 53, 71, 89, 11, 101, 113, 127, 131, 137, 149]  # con la 11 la boca salió violeta dos veces
+    por_tramo: 1             # el movimiento ya se eligió antes; «Hacer otra toma» sigue estando
+    intentos: 3
+  armado: {voz_antes_s: 0.0} # el muñeco ya adelanta la boca un cuadro
+  violeta_max: 1.0           # ‰ de la cabeza que brilla violeta en la boca, en su peor cuadro: las buenas dan hasta 0,5 y las malas 2 o más (54 tomas, Spec-920)
+
 armado:
   ancho: 1920                # D14: el proyecto de Lucas
   alto: 1080
@@ -50,3 +63,5 @@ estimado:
   toma_por_segundo_s: 26     # S3: ~26 s de GPU por segundo de toma
   carga_modelo_s: 150
   armar_s: 60
+  guia_por_segundo_s: 13     # Spec-910: el muñeco
+  movimientos_s: 25

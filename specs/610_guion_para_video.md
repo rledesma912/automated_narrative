@@ -5,6 +5,7 @@
 **Estado:** MVP implementado (S0–S4, 2026-10-01) y aceptado por el usuario como base que va a cambiar con el uso. S5 queda abierto: la prueba con los chicos y los ajustes de `config/`; los docs ya están hechos.
 **Rama:** `feat/spec-610-guion-video` (desde `development`, `3753205`). **Se implementa después de la Spec-620** (D12): los prompts nuevos nacen como fragmentos Markdown.
 **Depende de:** Spec-620 (prompts en Markdown), Spec-600 (la Voz en Claude), Spec-490 (export para el TTS), Spec-460 (jobs)
+**Cambiada por:** Spec-900 (2026-12-30): §3.7.2: las tres pestañas pasaron a ser páginas («Las imágenes del video», «El texto para leer», el intro y el outro).
 
 ---
 

@@ -153,6 +153,8 @@ stage:
   componiendo: "Armando la miniatura {beat} de {total}…"
   # Spec-830: el video de la Calabaza.
   calabaza_voz: "Pidiendo la voz de la Calabaza…"
+  calabaza_movimientos: "Eligiendo cómo se mueve la Calabaza…"
+  calabaza_guia: "Ensayando el movimiento de la frase {beat} de {total}…"
   calabaza_tomas: "Haciendo la toma {beat} de {total}…"
   calabaza_armando: "Armando el video y el paquete para DaVinci…"
 
@@ -218,21 +220,21 @@ job:
 
 # Spec-610: el paquete para el video (guion, la calabaza y el mapa).
 video:
-  relato_sin_actos: "Este relato no está separado en actos: no se puede armar el guion"
+  relato_sin_actos: "Este relato no está separado en actos: no se puede hacer su video"
   relato_de_otra_historia: "Ese relato no es de esta historia"
-  falta_el_relato: "Falta decir de qué relato se arma el guion"
-  sin_paquete: "Este relato todavía no tiene guion para el video"
-  bloque_inexistente: "El guion no tiene el bloque {numero}"
-  momento_inexistente: "El mapa no tiene el momento {numero}"
+  falta_el_relato: "Falta decir de qué relato es el video"
+  sin_paquete: "El video de este relato todavía no se empezó"
+  bloque_inexistente: "El texto para leer no tiene el bloque {numero}"
+  momento_inexistente: "Las imágenes no tienen el momento {numero}"
   lector_desconocido: "Esa persona no está en la lista de quienes leen"
   marca_invalida: "Lo remarcado no coincide con el texto del bloque: recargá la página"
   transicion_desconocida: "Esa transición no está en la lista"
-  pdf_desactualizado: "Cambiaron los párrafos del acto {actos}: armá el guion de nuevo antes de bajarlo"
-  # Rótulos del .txt de la calabaza (cada parte se pega aparte en ElevenLabs).
+  pdf_desactualizado: "Cambiaron los párrafos del acto {actos}: hay que volver a empezar el video antes de bajarlo"
+  # Rótulos del .txt de la calabaza (cada parte, aparte).
   txt_intro: "INTRO"
   txt_outro: "OUTRO"
   txt_cierre: "CIERRE (igual en todos los episodios)"
-  no_se_pudo_armar: "La IA no pudo armar un guion que cumpla todo ({cantidad} cosas no cumplían). Probá de nuevo."
+  no_se_pudo_armar: "La IA no pudo escribir lo que va en el video ({cantidad} cosas no salieron como tenían que salir). Probá de nuevo."
 
 # Spec-830: el video de la Calabaza (intro y outro), lo que ve Lucas.
 calabaza:
@@ -240,18 +242,22 @@ calabaza:
   error_audiogen: "La compu de la voz no pudo terminar: {detalle}"
   sin_comfy: "La compu de los videos no está lista. Avisale a tu papá."
   error_comfy: "La compu de los videos no pudo terminar: {detalle}"
+  sin_muneco: "El muñeco que mueve a la Calabaza no está listo. Avisale a tu papá."
+  error_muneco: "El muñeco no pudo hacer ese movimiento. Probá con otro."
+  sin_whisper: "Lo que escucha la voz para acomodar los gestos no está listo. Avisale a tu papá."
+  movimiento_invalido: "Ese movimiento no va en esta frase: elegí otro de la lista."
   gpu_ocupada: "La compu de los videos está ocupada con otra cosa hace rato. Probá de nuevo más tarde."
-  sin_texto: "La Calabaza no tiene nada para decir en el {cual}: escribilo arriba."
-  sin_paquete: "Este relato todavía no tiene guion para el video: armalo primero."
+  sin_texto: "La Calabaza no tiene nada para decir en el {cual}: escribilo en «Lo que dice»."
+  sin_paquete: "El video de este relato todavía no se empezó: empezalo desde «Videos»."
   falta_voz: "Primero hay que hacer la voz."
-  texto_cambio: "Cambiaste lo que dice la Calabaza: armá las tomas de nuevo (las que no cambiaron se reusan)."
-  tramo_inexistente: "No hay un tramo {n}."
-  toma_inexistente: "Ese tramo no tiene esa toma."
-  faltan_elegir: "Falta elegir la toma de {cantidad} tramos."
+  texto_cambio: "Cambiaste lo que dice la Calabaza: hacé la voz de nuevo (lo que no cambió se queda como estaba)."
+  tramo_inexistente: "No hay una frase {n}."
+  toma_inexistente: "Esa frase no tiene esa toma."
+  faltan_elegir: "Falta elegir la toma de {cantidad} frases."
   falta_biblioteca: "Falta la biblioteca de la Calabaza ({detalle}). Avisale a tu papá."
   cual_invalido: "Tiene que ser «intro» u «outro»."
   paso_invalido: "No sé hacer ese paso: {paso}."
-  falta_tramo: "Falta decir de qué tramo es la toma nueva."
+  falta_tramo: "Falta decir de qué frase es la toma nueva."
   sin_armado: "Todavía no se armó el video."
   leeme: |
     El {cual} de «{titulo}», para DaVinci Resolve ({ancho} × {alto}, {fps} cuadros).
