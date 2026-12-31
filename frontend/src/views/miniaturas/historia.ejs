@@ -2,7 +2,7 @@
 /*
  * Spec-790 §10.7: la miniatura de una historia. Un formulario en orden (¿quién va?, el
  * personaje, el escenario, el color) que se guarda solo, «Armar las miniaturas» (job con el modal de
- * la IA) y las 5 opciones con «Descargar». Y el texto (Spec-850): la frase, las palabras en color y dos copias con el texto puesto.
+ * la IA) y las 4 opciones con «Descargar». Y el texto (Spec-850): la frase, las palabras en color y dos copias con el texto puesto.
  * Lo maneja public/js/miniaturas.js; las imágenes grandes, public/js/visor.js.
  *
  * Variables: story, thumb (GET /stories/{id}/thumbnail), bust.
@@ -14,6 +14,10 @@ const tonoNombre = (id) => (thumb.tonos.find(t => t.id === id) || {}).nombre || 
 const plantillaNombre = (id) => (thumb.plantillas.find(p => p.id === id) || {}).nombre || id;
 const opcionNombre = (img) => img.nombre || plantillaNombre(img.template);
 const escena = thumb.scene || {};
+// Spec-970: la maqueta (cómo se acomoda la escena antes de la foto) y las notas de lo que choca
+const maqueta = thumb.mockup || null;
+const avisos = [...(escena.avisos || []), ...((maqueta && maqueta.avisos) || [])];
+const encuadres = [['1', 'Como lo contás'], ['2', 'Más de cerca']];
 const laEscena = i.scene_text || escena.entendi || ''; // Spec-960: lo suyo o lo que entendió la IA
 const titulo = thumb.titulo || { palabras: [], acento: [], color: '', colores: [], disenos: {}, maximo: 60 };
 const puestos = (tanda && tanda.titles) || [];
@@ -28,7 +32,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
       <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a las miniaturas
     </a>
     <h2 class="heading-forge-lg">Miniatura: «<%= story.title || 'Sin título' %>»</h2>
-    <p class="pista-forge"><i data-lucide="info"></i><span>Lo que cambies se guarda solo. Salen 5 opciones sin texto: dos de tu dibujo, dos que parten de tu dibujo con otro encuadre y una mirada muy de cerca. Si escribís una frase, salen dos más con el texto puesto.</span></p>
+    <p class="pista-forge"><i data-lucide="info"></i><span>Lo que cambies se guarda solo. Salen 4 fotos sin texto: dos como lo contás y dos más de cerca. Si escribís una frase, salen dos más con el texto puesto.</span></p>
   </div>
 
   <section class="bg-forge-surface border border-forge-border p-6">
@@ -48,16 +52,16 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
     <textarea id="m-figura" name="figure_description" rows="3" data-campo
               placeholder="Por ejemplo: una criatura altísima y flaca, de piel gris, con los ojos blancos que brillan"
               class="w-full [field-sizing:content] min-h-[5rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= i.figure_description %></textarea>
-    <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Contá cómo se ve y qué tiene (por ejemplo, una calabaza encendida en la mano). Lo que hace va en «¿Qué está haciendo?». Si lleva algo, dibujalo también en el boceto: así sale donde lo pusiste. Lo que tenga que brillar, decilo («encendida», «con una vela adentro»).</p>
+    <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Solo cómo se ve: el cuerpo, la piel, las manos, lo que lleva puesto. Lo que hace y dónde está va en «¿Qué está haciendo?». Si lleva algo, dibujalo también en el boceto. Lo que tenga que brillar, decilo («encendida», «con una vela adentro»).</p>
     <label class="block text-sm text-forge-muted mt-4 mb-1" for="m-accion">¿Qué está haciendo?</label>
-    <textarea id="m-accion" name="figure_action" rows="2" data-campo
-              placeholder="Por ejemplo: está entrando por la ventana, agarrado del marco"
+    <textarea id="m-accion" name="figure_action" rows="3" data-campo
+              placeholder="Por ejemplo: está escondido detrás del árbol grueso y nos mira. Asoma por la derecha: se ven la cara y una mano, apoyada en la corteza. Lo vemos de cerca."
               class="w-full [field-sizing:content] min-h-[3.5rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= i.figure_action || '' %></textarea>
-    <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Si algo lo tapa (una tela, una pared, un árbol), contá qué es y qué parte del cuerpo se ve. Lo que tapa sale de tu boceto del lugar.</p>
+    <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Contá cinco cosas: qué hace y hacia dónde mira, qué lo tapa, por qué lado asoma, qué se le ve (y cuántas manos), y si lo vemos de cerca o de lejos.</p>
   </section>
 
   <div class="grid md:grid-cols-2 gap-6">
-    <% [['personaje', '2. El personaje', 'Dibujalo solo, sin fondo. Si ya sabés dónde va, dibujalo en ese lugar.', i.character_sketch], ['escenario', '3. El escenario', 'Dibujá todo el lugar: qué va y dónde.', i.scene_sketch]].forEach(([tipo, titulo, ayuda, archivo]) => { %>
+    <% [['personaje', '2. El personaje', 'Dibujalo solo, entero y sin fondo, aunque después quede medio escondido: de esconderlo nos ocupamos nosotros.', i.character_sketch], ['escenario', '3. El escenario', 'Dibujá todo el lugar, vacío: qué va y dónde. Lo que lo tape (un árbol, una puerta) dibujalo acá.', i.scene_sketch]].forEach(([tipo, titulo, ayuda, archivo]) => { %>
       <section class="bg-forge-surface border border-forge-border p-6 flex flex-col gap-3" data-boceto="<%= tipo %>">
         <h3 class="font-serif text-xl"><%= titulo %></h3>
         <p class="pista-forge"><i data-lucide="pencil"></i><%= ayuda %></p>
@@ -80,13 +84,13 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
                    class="mt-1 w-4 h-4 accent-forge-accent" <%= i.en_su_lugar ? 'checked' : '' %>>
             <span class="text-sm">Lo dibujé en el lugar donde va en el escenario</span>
           </label>
-          <p class="pista-forge"><i data-lucide="lightbulb"></i>Marcala si pusiste al personaje en el mismo lugar y del mismo tamaño que en el escenario: salen 2 fotos de tu dibujo tal cual. Si no, lo ubicamos de 2 maneras distintas.</p>
+          <p class="pista-forge"><i data-lucide="lightbulb"></i>Marcala si pusiste al personaje en el mismo lugar y del mismo tamaño que en el escenario: no lo movemos. Si no, lo ubicamos según lo que cuentes.</p>
         <% } %>
         <% if (tipo === 'escenario') { %>
           <label class="block text-sm text-forge-muted mt-2" for="m-lugar">Cómo es el lugar</label>
           <textarea id="m-lugar" name="place_description" rows="3" data-campo
                     class="w-full [field-sizing:content] min-h-[5rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= i.place_description %></textarea>
-          <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Contá el lugar vacío, qué clima tiene, y nombrá lo que se pueda confundir: un cuadro, una ventana, un espejo.</p>
+          <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>Contá qué hay, qué queda adelante y qué queda al fondo, y nombrá lo que se pueda confundir: un cuadro, una ventana, un espejo.</p>
           <fieldset class="mt-2" data-luces>
             <legend class="block text-sm text-forge-muted mb-1">¿De dónde viene la luz?</legend>
             <div class="grid sm:grid-cols-2 gap-2">
@@ -111,7 +115,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
       <h3 class="font-serif text-xl">4. La escena</h3>
       <button type="button" class="btn-forge-outline-sm disabled:opacity-40 disabled:cursor-not-allowed" data-leer-escena
               data-corregida="<%= i.scene_text ? '1' : '' %>">
-        <i data-lucide="sparkles" class="w-4 h-4"></i> <%= laEscena ? 'Que la IA la lea de nuevo' : 'Que la IA la lea' %>
+        <i data-lucide="sparkles" class="w-4 h-4"></i> <%= laEscena ? 'Que la IA la lea de nuevo' : 'Que la IA la lea y la acomode' %>
       </button>
     </div>
     <label class="block text-sm text-forge-muted" for="m-escena"><%= i.scene_text || !laEscena ? 'Qué está pasando' : 'Esto entendió la IA de tus dibujos, tus textos y la historia' %></label>
@@ -120,6 +124,49 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
               class="w-full [field-sizing:content] min-h-[4rem] bg-forge-bg border border-forge-border px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent"><%= laEscena %></textarea>
     <% if (escena.miedo && !i.scene_text) { %><p class="text-sm" data-miedo><%= escena.miedo %></p><% } %>
     <p class="pista-forge"><i data-lucide="lightbulb"></i>No hace falta que la escribas: la IA la arma sola. Si no es lo que querías contar, corregila acá y las fotos salen con lo tuyo.</p>
+    <% avisos.forEach(a => { %>
+      <p class="nota-forge nota-forge--warning" data-aviso="<%= a.tipo %>"><i data-lucide="alert-triangle"></i><span><%= a.texto %></span></p>
+    <% }) %>
+    <% if (maqueta) { %>
+      <div class="flex flex-col gap-3 mt-2" data-maqueta>
+        <p class="text-sm text-forge-muted">Así vamos a acomodar la escena. Es una maqueta: la foto sale después, con el lugar de verdad y de noche.</p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <% encuadres.forEach(([n, nombre]) => { const src = `${api}/mockup/${n}.png?v=${bust}`; %>
+            <figure class="flex flex-col gap-1">
+              <img src="<%= src %>" alt="La maqueta: <%= nombre %>" class="w-full aspect-video border border-forge-border" loading="lazy">
+              <figcaption class="text-sm text-forge-muted"><%= nombre %></figcaption>
+            </figure>
+          <% }) %>
+        </div>
+        <fieldset>
+          <legend class="block text-sm text-forge-muted mb-1">¿Con cuál salen las fotos?</legend>
+          <div class="flex flex-wrap gap-2">
+            <% [['', 'Con las dos'], ...encuadres].forEach(([v, nombre]) => { %>
+              <label class="opcion-forge opcion-forge--compacta">
+                <input type="radio" name="framing" value="<%= v %>" class="peer sr-only" <%= (i.framing || '') === v ? 'checked' : '' %> data-campo>
+                <span class="opcion-forge__caja"><%= nombre %></span>
+              </label>
+            <% }) %>
+          </div>
+        </fieldset>
+        <% if (maqueta.hay_muneco) { %>
+          <fieldset>
+            <legend class="block text-sm text-forge-muted mb-1">¿Cómo lo escondemos?</legend>
+            <div class="flex flex-wrap gap-2">
+              <% [['', 'Que decida el programa'], ['dibujo', 'Con la pose de mi dibujo'], ['muneco', 'Con un muñeco en esa pose']].forEach(([v, nombre]) => { %>
+                <label class="opcion-forge opcion-forge--compacta">
+                  <input type="radio" name="pose" value="<%= v %>" class="peer sr-only" <%= (i.pose || '') === v ? 'checked' : '' %> data-campo>
+                  <span class="opcion-forge__caja"><%= nombre %></span>
+                </label>
+              <% }) %>
+            </div>
+            <p class="pista-forge mt-1"><i data-lucide="lightbulb"></i>El muñeco solo presta la pose: la foto sale con tu personaje.</p>
+          </fieldset>
+        <% } %>
+      </div>
+    <% } %>
+    <div class="nota-forge nota-forge--info <%= maqueta && maqueta.viejo ? '' : 'hidden' %>" data-maqueta-vieja><i data-lucide="info"></i><span>Cambiaste algo después de esta maqueta.</span>
+      <button type="button" class="nota-forge__accion" data-ver-como-queda>Ver cómo queda ahora</button></div>
     <p class="hidden text-sm text-forge-error" data-escena-error role="alert"></p>
   </section>
 
@@ -151,7 +198,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h3 class="font-serif text-xl">6. Las miniaturas</h3>
       <button type="button" class="btn-forge-sm disabled:opacity-40 disabled:cursor-not-allowed" data-armar <%= thumb.comfy_disponible === false ? 'disabled' : '' %>
-              data-detalle="<%= estimado ? `Tarda ${estimado}. ` : '' %>La IA lee la escena, la compu arma el personaje desde tu boceto, mira qué lo tapa y saca las 5 fotos, siempre de noche. Si no cambiaste nada, reusa lo que ya armó.">
+              data-detalle="<%= estimado ? `Tarda ${estimado}. ` : '' %>La IA lee la escena, la compu termina tu personaje, lo acomoda en el lugar y saca las 4 fotos, siempre de noche. Si no cambiaste nada, reusa lo que ya armó.">
         <i data-lucide="images" class="w-4 h-4"></i>
         <%= tanda ? 'Armar otras' : 'Armar las miniaturas' %>
       </button>
@@ -173,6 +220,7 @@ const api = `/api/v1/stories/${story.id}/thumbnail`;
                 <i data-lucide="download" class="w-4 h-4"></i> Descargar
               </a>
             </figcaption>
+            <% if (img.revisar) { %><p class="nota-forge nota-forge--warning" data-revisar><i data-lucide="alert-triangle"></i><span>Mirala bien: puede tener una mano o una cabeza que no va.</span></p><% } %>
             <% if (img.sin_color) { const base = `${api}/images/${tanda.n}/${img.template}`; %>
               <div class="flex flex-wrap items-center gap-2" data-para-editar>
                 <span class="text-sm text-forge-muted">Para editar:</span>

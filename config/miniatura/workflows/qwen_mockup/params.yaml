@@ -1,0 +1,8 @@
+# Spec-970: Qwen-Edit 2511 + Lightning convierte el mockup en foto (~100 s). Corre con cfg 1: un
+# prompt negativo no tiene efecto; lo que se quiere se dice en positivo.
+params:
+  storyboard: { node: "7",  input: image }            # el mockup
+  criatura:   { node: "17", input: image }            # lo que se ve de su figura, sobre gris
+  prompt:     { node: "9",  input: prompt }
+  semilla:    { node: "14", input: seed }
+  prefijo:    { node: "16", input: filename_prefix }

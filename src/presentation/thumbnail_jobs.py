@@ -1,5 +1,5 @@
-"""Jobs de las miniaturas (Spec-790 §10.7): «Armar las miniaturas», «Que la IA la lea» (la escena,
-solo texto) y «Hacer la más clara» (Spec-960).
+"""Jobs de las miniaturas (Spec-790 §10.7): «Armar las miniaturas», «Que la IA la lea» (la
+escena y el mockup, Spec-970) y «Hacer la más clara» (Spec-960).
 
 Corre en el JobManager como el paquete para el video: sobrevive a cerrar la pestaña, un solo
 job activo por historia, etapas por el bus y tiempo estimado. Relee la miniatura al arrancar
@@ -9,17 +9,19 @@ job activo por historia, etapas por el bus y tiempo estimado. Relee la miniatura
 import asyncio
 from uuid import UUID
 
+import httpx
+
 from src.application.services.authoring import context
 from src.application.services.job_manager import JobRunner
 from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arnes import Arnes, Etapa, carpeta_de
 from src.application.services.streaming_service import stage_event
 from src.config import settings
-from src.domain.jobs import Job, JobKind, JobStage
+from src.domain.jobs import Job, JobKind
 from src.domain.models import Story
 from src.domain.streaming import StreamEvent, StreamEventType
 from src.domain.thumbnail import Batch
-from src.infrastructure.adapters.comfy.client import ComfyClient, ComfyPort
+from src.infrastructure.adapters.comfy.client import ComfyClient, ComfyError, ComfyPort
 from src.infrastructure.adapters.ollama_adapter import descargar_modelo
 from src.infrastructure.database.repositories import SQLThumbnailRepository
 from src.infrastructure.factories import LLMFactory
@@ -53,8 +55,9 @@ def _done(story_id: UUID) -> StreamEvent:
     return StreamEvent(event=StreamEventType.DONE, data={"story_id": str(story_id)})
 
 
-def scene_runner(story: Story) -> JobRunner:
-    """Spec-960 D9: la IA lee la escena de nuevo, sin lo que ella había corregido. Sin GPU."""
+def scene_runner(story: Story, de_nuevo: bool = True) -> JobRunner:
+    """Spec-960 D9 y Spec-970 D7: la IA lee la escena y se arma el mockup. Con `de_nuevo`, sin lo
+    que ella había corregido. Si la compu de las imágenes está apagada, queda solo la lectura."""
 
     def _run():
         async def _gen():
@@ -62,10 +65,18 @@ def scene_runner(story: Story) -> JobRunner:
             thumb = await repo.get(story.id)
             if thumb is None:
                 raise ValueError(message("miniatura.no_existe"))
-            yield stage_event(JobStage.ESCENA, None, None)
-            thumb.input.scene_text = ""
-            thumb.scene = None
-            await _arnes(story.id).escena(thumb, context.idea(story))
+            if de_nuevo:
+                thumb.input.scene_text = ""
+                thumb.scene = None
+            arnes = _arnes(story.id)
+            try:
+                async for paso in arnes.preparar(thumb, context.idea(story)):
+                    yield stage_event(paso.stage, paso.beat, paso.total)
+                await arnes.comfy.liberar()
+            except (ComfyError, httpx.HTTPError, OSError):
+                if thumb.scene is None:
+                    raise
+                thumb.mockup = None  # el de antes ya no es de esta escena
             await repo.save(thumb)
             yield _done(story.id)
 
@@ -120,9 +131,10 @@ async def submit_thumbnail(story: Story) -> Job:
     return await job_manager.submit(story, JobKind.THUMBNAIL_BUILD, thumbnail_runner(story))
 
 
-async def submit_scene(story: Story) -> Job:
-    """Lanza «Que la IA la lea». Raises JobAlreadyActiveError."""
-    return await job_manager.submit(story, JobKind.THUMBNAIL_SCENE, scene_runner(story))
+async def submit_scene(story: Story, de_nuevo: bool = True) -> Job:
+    """Lanza «Que la IA la lea» o, sin `de_nuevo`, «Ver cómo queda» con lo que ella corrigió.
+    Raises JobAlreadyActiveError."""
+    return await job_manager.submit(story, JobKind.THUMBNAIL_SCENE, scene_runner(story, de_nuevo))
 
 
 async def submit_light(story: Story, opcion: str) -> Job:

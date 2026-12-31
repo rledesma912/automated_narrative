@@ -53,10 +53,10 @@ describe("la luz de la miniatura (Spec-890)", () => {
 
   it("las pistas: qué la tapa, sin niebla", async () => {
     const t = texto(await render());
-    expect(t).toContain("Si algo lo tapa (una tela, una pared, un árbol), contá qué es y qué parte del cuerpo se ve");
+    expect(t).toContain("qué lo tapa, por qué lado asoma, qué se le ve (y cuántas manos)");
     expect(t).toContain("Siempre es de noche.");
     expect(t).not.toContain("con niebla.");
-    expect(t).toContain("dos que parten de tu dibujo con otro encuadre y una mirada muy de cerca");
+    expect(t).toContain("dos como lo contás y dos más de cerca");
   });
 
   it("las opciones nuevas y las de antes, con su nombre", async () => {

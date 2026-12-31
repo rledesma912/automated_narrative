@@ -55,8 +55,8 @@ DEFAULT_ESTIMATED_SECONDS = {
     # Spec-610: el paquete para el video.
     "video_script": 90,
     # Spec-890: las 4 miniaturas (la figura, lo que tapa y 4 fotos de Klein de ~30 s).
-    "thumbnail_build": 360,
-    "thumbnail_scene": 15,
+    "thumbnail_build": 540,
+    "thumbnail_scene": 150,
     "thumbnail_light": 40,
     # Spec-830: el video de la Calabaza (cada job trae la suya, según el paso; esta es la base).
     "calabaza_video": 600,

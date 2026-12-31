@@ -7,9 +7,9 @@
 - `POST /stories/{id}/thumbnail/sketches/{personaje|escenario}`: sube un boceto (PNG o JPG).
 - `POST /stories/{id}/thumbnail/titles` (pone el texto, Spec-850) y `…/titles/{diseño}/next`.
 - `GET …/titles/{diseño}/text.png` (el texto solo) y `PUT …/titles/{diseño}` (Spec-950: «Acomodar»).
+- `GET …/mockup/{1|2}.png` (Spec-970: la maqueta de cada encuadre).
 - `GET …/images/{tanda}/{opcion}/{sin_color.png|clara.jpg}` (Spec-960: para editar).
-- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{opcion}.jpg` (una
-  plantilla o, con la casilla «Lo dibujé en el lugar donde va», una composición, Spec-840).
+- `GET /stories/{id}/thumbnail/sketches/{tipo}.png` y `…/images/{tanda}/{opcion}.jpg`.
 """
 
 from __future__ import annotations
@@ -57,6 +57,8 @@ class ThumbnailUpdate(BaseModel):
     title_color: str | None = None
     light: str | None = None  # Spec-890 D4: «¿De dónde viene la luz?»
     scene_text: str | None = None  # Spec-960 D9: «La escena»
+    framing: Literal["", "1", "2"] | None = None  # Spec-970 D7: con qué encuadre
+    pose: Literal["", "dibujo", "muneco"] | None = None
 
 
 class TitlePlace(BaseModel):
@@ -111,7 +113,9 @@ def _vista(thumb: Thumbnail) -> dict:
     data["tonos"] = [{"id": k, "nombre": t.nombre} for k, t in a.tonos.items()]
     data["luces"] = [{"id": k, "nombre": x.nombre, "ayuda": x.ayuda} for k, x in a.luces.items()]
     data["luz_efectiva"] = a.luz_valida(thumb.input.light)
-    # las 8 opciones posibles (las plantillas y, con la casilla, las composiciones, Spec-840)
+    # Spec-970: con algo cambiado después, la maqueta es la de antes
+    if thumb.mockup:
+        data["mockup"]["viejo"] = thumb.mockup.firma != thumb.input.firma()
     data["plantillas"] = [{"id": k, "nombre": n} for k, n in a.nombres().items()]
     data["titulo"] = {
         "palabras": thumb.input.title_text.split(),
@@ -272,6 +276,7 @@ async def upload_sketch(
         thumb.input.character_sketch = nombre
     else:
         thumb.input.scene_sketch = nombre
+    thumb.mockup = None  # era de otro dibujo
     await SQLThumbnailRepository().save(thumb)
     return _vista(thumb)
 
@@ -279,6 +284,15 @@ async def upload_sketch(
 @router.get("/stories/{story_id}/thumbnail/sketches/{tipo}.png")
 async def get_sketch(story_id: str, tipo: Literal["personaje", "escenario"]):
     ruta = carpeta_de(story_id) / "bocetos" / f"{tipo}.png"
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail=message("miniatura.no_existe"))
+    return FileResponse(ruta, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/stories/{story_id}/thumbnail/mockup/{encuadre}.png")
+async def get_mockup(story_id: str, encuadre: Literal["1", "2"]):
+    """Spec-970 D7: cómo se va a acomodar la escena, antes de la foto."""
+    ruta = carpeta_de(story_id) / "mockup" / f"{encuadre}.png"
     if not ruta.exists():
         raise HTTPException(status_code=404, detail=message("miniatura.no_existe"))
     return FileResponse(ruta, media_type="image/png", headers={"Cache-Control": "no-store"})

@@ -1,6 +1,7 @@
 # Spec-960 — Miniaturas de noche con luz de cine, que cuentan la idea de la autora
 
 **Estado:** aprobada (usuario, 2026-12-31: «sí, construí la 960 completa y dejala en dev»). C1–C5 hechos en dev; falta el pase a producción.
+**Reemplazado por la 970:** D10 (las libres y la mirada de la IA), D12 (el control, ahora también de manos) y D14 (lo que la tapa). Siguen la noche, la luz, el color, «La escena» y «Para editar».
 **Pedido (usuario, 2026-12-31):** las miniaturas no salen atractivas, «muy oscura y parece toda una mancha». «El 98 % de las imágenes tienen que ser de noche, con luces tenues de luces débiles, velas o la luna, pero que tengan una luz artificial falseada que permita entender bien la composición y el personaje.» «Seguramente sea un patrón requerido siempre.»
 
 **Ampliación (usuario, mismo día):** «¿eso le llega al prompt o como idea a la generación?»; «un par de imágenes más que no sean completamente igual a su boceto pero que respeten el sentido o idea buscada»; «que le dejemos también la imagen con luz para que ella la lleve y la edite».

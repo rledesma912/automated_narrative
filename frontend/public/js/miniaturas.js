@@ -7,6 +7,8 @@
  * - Bocetos: `[data-subir-boceto]` sube el archivo (PNG o JPG) y muestra la vista previa.
  * - «Armar las miniaturas»: confirma, lanza el job `thumbnail_build` y abre el modal de la IA; al
  *   terminar recarga. Si al entrar hay un job de miniatura en curso, se reengancha.
+ * - Spec-970: la maqueta de «La escena» (se elige el encuadre; «Ver cómo queda ahora» la rehace con
+ *   lo que ella corrigió, sin pedir otra lectura desde cero).
  * - Spec-960: «Que la IA la lea» (job `thumbnail_scene`; pregunta si pisa lo que ella corrigió) y
  *   «Hacer una más clara» (job `thumbnail_light`), con el mismo modal.
  */
@@ -39,6 +41,9 @@
     if (!resp.ok) return null;
     const vista = await resp.json();
     if (campo === "title_text" && root()) pintarPalabras(vista);
+    // Spec-970: si lo que cambió es de la escena, la maqueta que se ve es la de antes
+    const vieja = root() && root().querySelector("[data-maqueta-vieja]");
+    if (vieja) vieja.classList.toggle("hidden", !(vista.mockup && vista.mockup.viejo));
     return vista;
   }
 
@@ -160,8 +165,8 @@
   }
 
   const MODALES = {
-    thumbnail_build: ["Armando las miniaturas…", "La IA lee la escena, la compu arma el personaje desde tu boceto, mira qué lo tapa y saca las 5 fotos."],
-    thumbnail_scene: ["Leyendo la escena…", "La IA mira tus dos bocetos, lee lo que escribiste y la historia, y te dice qué entendió."],
+    thumbnail_build: ["Armando las miniaturas…", "La IA lee la escena, la compu termina tu personaje, lo acomoda en el lugar y saca las 4 fotos."],
+    thumbnail_scene: ["Leyendo la escena…", "La IA mira tus dos bocetos, lee lo que escribiste y la historia, y te dice qué entendió. Después la compu lo acomoda en una maqueta."],
     thumbnail_light: ["Haciendo la más clara…", "Es la misma foto con más luz, para que la uses al editar."],
   };
 
@@ -171,14 +176,12 @@
       titulo,
       detalle,
       onDone: () => location.reload(),
-      etapas: job.kind !== "thumbnail_build" ? {
-        esperando_gpu: "Esperando que se libere la compu que hace las imágenes…",
-      } : {
+      etapas: {
         escena: "Leyendo la escena que querés contar…",
         esperando_gpu: "Esperando que se libere la compu que hace las imágenes…",
         personaje: "Paso 1: el personaje desde tu boceto",
-        escenario: "Paso 2: el escenario desde tu boceto",
-        componiendo: "Paso 3: la miniatura {n} de {total}",
+        escenario: "Paso 2: acomodar al personaje en el lugar",
+        componiendo: "Paso 3: la foto {n} de {total}",
       },
     });
   }
@@ -279,6 +282,8 @@
       if (b && !b.disabled) armar(b);
       const leer = e.target.closest("[data-leer-escena]");
       if (leer && !leer.disabled) leerEscena(leer);
+      const ver = e.target.closest("[data-ver-como-queda]");
+      if (ver) lanzar({ kind: "thumbnail_scene", conservar: true }, "[data-escena-error]");
       const aclarar = e.target.closest("[data-aclarar]");
       if (aclarar && !aclarar.disabled) lanzar({ kind: "thumbnail_light", opcion: aclarar.dataset.aclarar }, "[data-armar-error]");
       const poner = e.target.closest("[data-poner-texto]");

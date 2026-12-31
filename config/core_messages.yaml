@@ -193,7 +193,8 @@ miniatura:
   historia_no_encontrada: "Historia no encontrada: {story_id}"
   falta_nodo: "{receta}: falta el nodo {nodo} ({nombre})"
   tardo_demasiado: "{receta}: tardó demasiado"
-  arte_cuatro_plantillas: "arte.yaml: tienen que ser exactamente 4 plantillas (D21)"
+  arte_encuadres: "arte.yaml: cada opción tiene que estar en un encuadre, una sola vez (Spec-970)"
+  arte_pose: "arte.yaml: falta la imagen de la pose «{archivo}» en config/miniatura/poses"
   arte_tono_inexistente: "arte.yaml: el tono por defecto «{tono}» no existe"
   arte_color_inexistente: "arte.yaml: el color «{color}» del texto no está en `colores`"
   texto_largo: "El texto es muy largo: entran hasta {maximo} letras."
@@ -204,7 +205,13 @@ miniatura:
   sin_ia: "Falta la IA que lee la escena."
   falta_la_foto: "Esa foto ya no está para aclararla. Armá las miniaturas de nuevo."
   armando: "Hay algo armándose para esta historia: esperá a que termine."
-  arte_clave_repetida: "arte.yaml: «{clave}» es a la vez una plantilla y una composición (Spec-840)"
+  # Spec-970: lo que lee la IA sobre la casilla y las notas de «La escena» que pone el programa.
+  casilla_si: "marcada: el personaje ya está en su lugar y de su tamaño"
+  casilla_no: "sin marcar: lo ubica el programa"
+  aviso_luz_de_tela: "Para que el cuerpo se vea como sombra en la tela, la luz tiene que venir de afuera. Las fotos salen con la luz «Desde atrás»."
+  aviso_no_encontre_lo_que_tapa: "No encontré en tu boceto del lugar lo que lo tapa, así que el personaje sale entero. Nombralo en «¿Qué está haciendo?» como lo dibujaste."
+  aviso_no_encontre_la_abertura: "No encontré en tu boceto la abertura por la que entra, así que el personaje sale entero. Tiene que ser una zona oscura o un contorno cerrado."
+  aviso_sin_pose: "Tu dibujo no puede quedar escondido como lo contás, y todavía no hay un muñeco en esa pose. Lo puse lo más parecido que se puede."
   arte_sin_luces: "arte.yaml: falta `luces` (Spec-890: las respuestas a «¿De dónde viene la luz?»)"
 
 job:

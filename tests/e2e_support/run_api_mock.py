@@ -130,7 +130,7 @@ LLMFactory.get_provider = staticmethod(lambda *_a, **_k: RegistroLLM(SlowMockLLM
 # biblioteca de mentira de los tests, en una carpeta descartable, y el armado chico.
 from src.application.services.calabaza import config as cal_config  # noqa: E402
 from src.application.services.calabaza import servicio as cal_servicio  # noqa: E402
-from src.presentation import calabaza_jobs  # noqa: E402
+from src.presentation import calabaza_jobs, thumbnail_jobs  # noqa: E402
 from src.presentation.routers import calabaza_router as cal_router  # noqa: E402, F401
 from tests.support.fake_calabaza import (  # noqa: E402
     FakeAudiogen,
@@ -160,6 +160,7 @@ class ComfyConDemora(FakeComfy):
 
 _comfy, _audiogen = ComfyConDemora(), FakeAudiogen()
 calabaza_jobs.comfy_client = lambda: _comfy
+thumbnail_jobs.comfy_client = lambda: _comfy  # Spec-970: la maqueta, sin GPU
 calabaza_jobs.audiogen_client = lambda: _audiogen
 # Spec-910: el muñeco y Whisper, también de mentira.
 _muneco, _whisper = FakeMuneco(), FakeWhisper(_audiogen)

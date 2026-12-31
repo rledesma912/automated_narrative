@@ -103,7 +103,7 @@ async def create_job(story_id: str, request: JobCreateRequest):
         await _validate_thumbnail(story)
         try:
             if request.kind == JobKind.THUMBNAIL_SCENE:
-                return _to_response(await submit_scene(story))
+                return _to_response(await submit_scene(story, de_nuevo=not request.conservar))
             if request.kind == JobKind.THUMBNAIL_LIGHT:
                 await _validate_light(story, request.opcion)
                 return _to_response(await submit_light(story, request.opcion))

@@ -44,6 +44,8 @@ class JobCreateRequest(BaseModel):
     tramo: int | None = None
     # Spec-960: `thumbnail_light` → de qué opción de la última tanda.
     opcion: str | None = None
+    # Spec-970: `thumbnail_scene` con lo que ella corrigió («Ver cómo queda»).
+    conservar: bool = False
 
 
 class ActTextUpdateRequest(BaseModel):

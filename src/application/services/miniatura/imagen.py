@@ -1,13 +1,13 @@
 """Lo que hace Python con las imágenes (Spec-790 D15: ComfyUI hace una sola cosa por llamada;
-el resto, acá). Puro Pillow, sin GPU: ubicar la figura (C3), el color (C5) y medir la luz.
-Spec-890: Python no toca la foto; solo prepara los bocetos antes (`bocetos.py`) y pone el color.
+el resto, acá). Puro Pillow, sin GPU: el color (C5) y medir la luz.
+Spec-890: Python no toca la foto; solo arma el mockup antes (`mockup.py`) y pone el color.
 """
 
 from __future__ import annotations
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageStat
 
-from src.application.services.miniatura.arte import Arte, Plantilla
+from src.application.services.miniatura.arte import Arte
 
 
 # ── básicos ─────────────────────────────────────────────────────────────────────
@@ -24,49 +24,6 @@ def con_alfa(im: Image.Image, mascara: Image.Image) -> Image.Image:
     rgba = im.convert("RGB").copy()
     rgba.putalpha(mascara.convert("L").resize(im.size))
     return rgba
-
-
-# ── la figura en el cuadro (C3) ───────────────────────────────────────────────────
-def figura_recortada(fig: Image.Image, recorte: float) -> Image.Image:
-    f = fig.convert("RGBA")
-    caja = f.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-    if caja:
-        f = f.crop(caja)
-    if recorte < 1:
-        f = f.crop((0, 0, f.width, round(f.height * recorte)))
-    return f
-
-
-def apoyo(fig: Image.Image) -> str:
-    """«borde» si la figura llega cortada abajo (de la cintura para arriba); si no, «piso»."""
-    a = fig.convert("RGBA").getchannel("A")
-    caja = a.point(lambda v: 255 if v > 8 else 0).getbbox()
-    if not caja:
-        return "piso"
-    a = a.crop(caja)
-    fila = a.crop((0, a.height - 4, a.width, a.height)).point(lambda v: 255 if v > 32 else 0)
-    lleno = fila.histogram()[255] / (fila.width * fila.height)
-    # cortada a la cintura: la última fila está llena; parada: solo los pies
-    return "borde" if lleno > 0.40 else "piso"
-
-
-def ubicar(
-    fig: Image.Image, p: Plantilla, apoyo_: str, arte: Arte
-) -> tuple[Image.Image, tuple[int, int]]:
-    ancho_c, alto_c = arte.lienzo.ancho, arte.lienzo.alto
-    escala = p.alto * alto_c / fig.height
-    f = fig.resize(
-        (max(1, round(fig.width * escala)), max(1, round(fig.height * escala))),
-        Image.Resampling.LANCZOS,
-    )
-    x = round(p.cx * ancho_c - f.width / 2)
-    if p.recorte < 1 or apoyo_ == "borde":
-        y = alto_c - f.height + (round(0.04 * alto_c) if p.recorte < 1 else 0)
-    elif p.alto < 0.7:
-        y = round(0.86 * alto_c - f.height)
-    else:
-        y = round(0.98 * alto_c - f.height)
-    return f, (x, y)
 
 
 # ── el color (C5, C5b, C5c) ───────────────────────────────────────────────────────

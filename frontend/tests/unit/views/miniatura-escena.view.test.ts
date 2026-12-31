@@ -25,7 +25,7 @@ const escena = { entendi: "Está entrando a la carpa.", miedo: "La tela es finit
 describe("«La escena» (Spec-960)", () => {
   it("vacía, ofrece que la IA la lea", async () => {
     const html = await render();
-    expect(html).toMatch(/data-leer-escena[\s\S]*?Que la IA la lea\s*</);
+    expect(html).toMatch(/data-leer-escena[\s\S]*?Que la IA la lea y la acomode\s*</);
     expect(html).not.toContain("data-miedo");
   });
 
@@ -41,6 +41,35 @@ describe("«La escena» (Spec-960)", () => {
     expect(html).toContain(">Se asoma apenas.</textarea>");
     expect(html).toContain('data-corregida="1"');
     expect(html).not.toContain("La tela es finita.");
+  });
+});
+
+describe("la maqueta y los avisos (Spec-970)", () => {
+  const mockup = { camino: "dibujo", hay_muneco: false, viejo: false, avisos: [{ tipo: "luz_de_tela", texto: "Va con la luz de atrás." }] };
+
+  it("sin maqueta no hay nada que elegir", async () => {
+    const html = await render({ scene: escena });
+    expect(html).not.toMatch(/data-maqueta[\s>]/);
+    expect(html).not.toContain('name="framing"');
+  });
+
+  it("muestra los dos encuadres, con los dos elegidos, y las notas de lo que choca", async () => {
+    const html = await render({ scene: { ...escena, avisos: [{ tipo: "manos", texto: "Ninguna agarra la tela." }] }, mockup });
+    expect(html).toContain("/mockup/1.png");
+    expect(html).toContain("/mockup/2.png");
+    expect(html).toMatch(/name="framing" value=""[^>]*checked/);
+    expect(html).toContain("Ninguna agarra la tela.");
+    expect(html).toContain("Va con la luz de atrás.");
+    expect(html).not.toContain('name="pose"');
+    expect(html).toMatch(/nota-forge--info hidden" data-maqueta-vieja/);
+  });
+
+  it("si cambió algo, ofrece verla de nuevo; con un muñeco posible, se elige la pose", async () => {
+    const html = await render({ scene: escena, mockup: { ...mockup, viejo: true, hay_muneco: true } }, { framing: "2", pose: "dibujo" });
+    expect(html).toMatch(/nota-forge--info " data-maqueta-vieja/);
+    expect(html).toContain("data-ver-como-queda");
+    expect(html).toMatch(/name="framing" value="2"[^>]*checked/);
+    expect(html).toMatch(/name="pose" value="dibujo"[^>]*checked/);
   });
 });
 
@@ -62,5 +91,7 @@ describe("las fotos (Spec-960)", () => {
     const vieja = await render(tanda({}));
     expect(vieja).not.toContain("data-para-editar");
     expect(vieja).toContain("Otra mirada 1");
+    expect(vieja).not.toContain("data-revisar");
+    expect(await render(tanda({ revisar: true }))).toContain("data-revisar"); // Spec-970 D6
   });
 });

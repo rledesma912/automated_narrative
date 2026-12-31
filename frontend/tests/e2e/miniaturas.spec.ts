@@ -198,3 +198,29 @@ test("la IA lee la escena, se corrige y pregunta antes de pisarla (Spec-960)", a
   await expect(page.locator("#m-escena")).toHaveValue(/La criatura entra por la ventana/, { timeout: 20000 });
   expect(await escena()).toBe("");
 });
+
+test("la IA lee la escena, se ve la maqueta y se elige el encuadre (Spec-970)", async ({ page, request }) => {
+  const id = await storyIdByTitle(request, "La ofrenda");
+  const vista = async () => (await request.get(`/api/v1/stories/${id}/thumbnail`)).json();
+  await page.goto(`/miniaturas/${id}`);
+  await page.locator("#m-figura").fill("Una sombra altísima.");
+  for (const tipo of ["personaje", "escenario"]) {
+    await page.locator(`[data-boceto="${tipo}"] [data-subir-boceto]`).setInputFiles({ name: `${tipo}.png`, mimeType: "image/png", buffer: PNG });
+    await expect(page.locator(`[data-boceto="${tipo}"] [data-boceto-img]`)).toBeVisible();
+  }
+  await page.locator("[data-leer-escena]").click();
+  await expect(page.locator("[data-maqueta] img")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator('[data-aviso="luz"]')).toBeVisible();
+  await expect(page.locator("[data-maqueta-vieja]")).toBeHidden();
+  if (process.env.CAPTURA) await page.locator("[data-escena]").screenshot({ path: process.env.CAPTURA.replace(".png", "-escena.png") });
+
+  await page.locator("[data-maqueta] .opcion-forge", { hasText: "Más de cerca" }).click();
+  await expect.poll(async () => (await vista()).input.framing).toBe("2");
+  await expect(page.locator("[data-maqueta-vieja]")).toBeHidden();
+
+  // Corregir la escena deja vieja la maqueta; «Ver cómo queda ahora» conserva lo suyo.
+  await page.locator("#m-escena").fill("Se asoma desde la izquierda.");
+  await page.locator("[data-ver-como-queda]").click();
+  await expect.poll(async () => (await vista()).mockup?.viejo, { timeout: 30_000 }).toBe(false);
+  await expect(page.locator("#m-escena")).toHaveValue("Se asoma desde la izquierda.");
+});

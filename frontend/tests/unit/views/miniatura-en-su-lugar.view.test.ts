@@ -30,7 +30,7 @@ describe("la composición de Yael (Spec-840)", () => {
     expect(sin).toMatch(/<input type="checkbox" name="en_su_lugar" data-campo/);
     expect(sin).not.toMatch(/name="en_su_lugar"[^>]*checked/);
     expect(texto(sin)).toContain("Lo dibujé en el lugar donde va en el escenario");
-    expect(texto(sin)).toContain("salen 2 fotos de tu dibujo tal cual");
+    expect(texto(sin)).toContain("no lo movemos");
     expect(await render({ en_su_lugar: true })).toMatch(/name="en_su_lugar"[^>]*checked/);
   });
 
@@ -42,8 +42,10 @@ describe("la composición de Yael (Spec-840)", () => {
 
   it("las pistas ya no piden lo contrario (P4)", async () => {
     const t = texto(await render());
-    expect(t).toContain("Lo que hace va en «¿Qué está haciendo?»");
-    expect(t).toContain("Si ya sabés dónde va, dibujalo en ese lugar");
+    expect(t).toContain("Lo que hace y dónde está va en «¿Qué está haciendo?»");
+    // Spec-970 §6: entero y por separado; esconderlo es trabajo del sistema
+    expect(t).toContain("Dibujalo solo, entero y sin fondo, aunque después quede medio escondido");
+    expect(t).toContain("Contá cinco cosas: qué hace y hacia dónde mira, qué lo tapa");
     expect(t).toContain("nombrá lo que se pueda confundir: un cuadro, una ventana, un espejo");
     expect(t).not.toContain("no lo que hace");
   });
