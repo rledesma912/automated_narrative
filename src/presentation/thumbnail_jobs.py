@@ -1,4 +1,5 @@
-"""Job de las miniaturas (Spec-790 §10.7): «Armar las 4».
+"""Jobs de las miniaturas (Spec-790 §10.7): «Armar las miniaturas», «Que la IA la lea» (la escena,
+solo texto) y «Hacer la más clara» (Spec-960).
 
 Corre en el JobManager como el paquete para el video: sobrevive a cerrar la pestaña, un solo
 job activo por historia, etapas por el bus y tiempo estimado. Relee la miniatura al arrancar
@@ -8,12 +9,13 @@ job activo por historia, etapas por el bus y tiempo estimado. Relee la miniatura
 import asyncio
 from uuid import UUID
 
+from src.application.services.authoring import context
 from src.application.services.job_manager import JobRunner
 from src.application.services.miniatura import titulo
 from src.application.services.miniatura.arnes import Arnes, Etapa, carpeta_de
 from src.application.services.streaming_service import stage_event
 from src.config import settings
-from src.domain.jobs import Job, JobKind
+from src.domain.jobs import Job, JobKind, JobStage
 from src.domain.models import Story
 from src.domain.streaming import StreamEvent, StreamEventType
 from src.domain.thumbnail import Batch
@@ -38,20 +40,67 @@ def liberar_llm():
     return lambda: descargar_modelo(modelo)
 
 
-def thumbnail_runner(story_id: UUID) -> JobRunner:
+def _arnes(story_id: UUID) -> Arnes:
+    return Arnes(
+        comfy_client(),
+        carpeta_de(str(story_id)),
+        llm=LLMFactory.get_provider(),
+        liberar_llm=liberar_llm(),
+    )
+
+
+def _done(story_id: UUID) -> StreamEvent:
+    return StreamEvent(event=StreamEventType.DONE, data={"story_id": str(story_id)})
+
+
+def scene_runner(story: Story) -> JobRunner:
+    """Spec-960 D9: la IA lee la escena de nuevo, sin lo que ella había corregido. Sin GPU."""
+
+    def _run():
+        async def _gen():
+            repo = SQLThumbnailRepository()
+            thumb = await repo.get(story.id)
+            if thumb is None:
+                raise ValueError(message("miniatura.no_existe"))
+            yield stage_event(JobStage.ESCENA, None, None)
+            thumb.input.scene_text = ""
+            thumb.scene = None
+            await _arnes(story.id).escena(thumb, context.idea(story))
+            await repo.save(thumb)
+            yield _done(story.id)
+
+        return _gen()
+
+    return _run
+
+
+def light_runner(story_id: UUID, opcion: str) -> JobRunner:
+    """Spec-960 D11: la versión más clara de una opción. Solo archivos: no guarda la miniatura."""
+
+    def _run():
+        async def _gen():
+            thumb = await SQLThumbnailRepository().get(story_id)
+            if thumb is None:
+                raise ValueError(message("miniatura.no_existe"))
+            async for paso in _arnes(story_id).aclarar(thumb, opcion):
+                yield stage_event(paso.stage, None, None)
+            yield _done(story_id)
+
+        return _gen()
+
+    return _run
+
+
+def thumbnail_runner(story: Story) -> JobRunner:
+    story_id = story.id
+
     def _run():
         async def _gen():
             repo = SQLThumbnailRepository()
             thumb = await repo.get(story_id)
             if thumb is None:
                 raise ValueError(message("miniatura.no_existe"))
-            arnes = Arnes(
-                comfy_client(),
-                carpeta_de(str(story_id)),
-                llm=LLMFactory.get_provider(),
-                liberar_llm=liberar_llm(),
-            )
-            async for paso in arnes.armar(thumb):
+            async for paso in _arnes(story_id).armar(thumb, context.idea(story)):
                 if isinstance(paso, Etapa):
                     yield stage_event(paso.stage, paso.beat, paso.total)
                 elif isinstance(paso, Batch):
@@ -59,7 +108,7 @@ def thumbnail_runner(story_id: UUID) -> JobRunner:
             if thumb.input.title_text.strip():  # Spec-850: el texto cargado se pone solo
                 await asyncio.to_thread(titulo.poner, thumb, carpeta_de(str(story_id)))
             await repo.save(thumb)
-            yield StreamEvent(event=StreamEventType.DONE, data={"story_id": str(story_id)})
+            yield _done(story_id)
 
         return _gen()
 
@@ -67,5 +116,17 @@ def thumbnail_runner(story_id: UUID) -> JobRunner:
 
 
 async def submit_thumbnail(story: Story) -> Job:
-    """Lanza «Armar las 4». Raises JobAlreadyActiveError."""
-    return await job_manager.submit(story, JobKind.THUMBNAIL_BUILD, thumbnail_runner(story.id))
+    """Lanza «Armar las miniaturas». Raises JobAlreadyActiveError."""
+    return await job_manager.submit(story, JobKind.THUMBNAIL_BUILD, thumbnail_runner(story))
+
+
+async def submit_scene(story: Story) -> Job:
+    """Lanza «Que la IA la lea». Raises JobAlreadyActiveError."""
+    return await job_manager.submit(story, JobKind.THUMBNAIL_SCENE, scene_runner(story))
+
+
+async def submit_light(story: Story, opcion: str) -> Job:
+    """Lanza «Hacer la más clara». Raises JobAlreadyActiveError."""
+    return await job_manager.submit(
+        story, JobKind.THUMBNAIL_LIGHT, light_runner(story.id, opcion), params={"opcion": opcion}
+    )

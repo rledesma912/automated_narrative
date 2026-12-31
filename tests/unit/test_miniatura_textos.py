@@ -30,6 +30,10 @@ class _LLM:
             out = {"personaje": "A tall pale creature", "accion": "It leans in through the gap."}
         elif campos == {"lugar"}:
             out = {"lugar": "Seen from inside a tent, looking out at a pine forest."}
+        elif "toma_1" in campos:
+            t = {"nombre": "Desde abajo", "pedido": "Seen from the floor."}
+            out = {"entendi": "Entra.", "miedo": "Ya está.", "ambiente": "Cold."}
+            out |= {"toma_1": t, "toma_2": t}
         elif campos == {"cosas"}:
             out = {"cosas": self.cosas}
         else:
@@ -120,6 +124,41 @@ def test_el_pedido_de_la_foto_lleva_la_luz_que_eligio():
     assert "A forest at night." in p and "It waits." in p and "The figure: A creature." in p
     assert a.luces["cerca"].pedido in p
     assert "{" not in p and "fog" not in p.lower()
+
+
+# ── la escena (Spec-960) ──────────────────────────────────────────────────────────
+async def test_la_escena_lee_todo_junto_y_lo_que_ella_corrige_manda(tmp_path):
+    llm = _LLM()
+    arnes = Arnes(FakeComfy(), tmp_path, llm=llm)
+    thumb = _thumb(tmp_path, light="atras")
+    e = await arnes.escena(thumb, "Un campamento en el bosque.")
+    assert e.entendi == "Entra." and [t.nombre for t in e.tomas] == ["Desde abajo"] * 2
+    (pedido,) = llm.de("toma_1")
+    for t in ("Una criatura altísima.", "el lomo queda detrás", "Desde adentro de la carpa.",
+              "Un campamento en el bosque.", "Desde atrás"):  # fmt: skip
+        assert t in pedido["prompt"]
+    assert len(pedido["images"]) == 2
+    await arnes.escena(thumb, "Un campamento en el bosque.")
+    assert len(llm.de("toma_1")) == 1  # nada cambió
+    thumb.input.scene_text = "Se asoma apenas."
+    await arnes.escena(thumb, "Un campamento en el bosque.")
+    assert "Se asoma apenas." in llm.de("toma_1")[1]["prompt"]
+
+
+async def test_sin_ia_no_hay_escena(tmp_path):
+    e = await Arnes(FakeComfy(), tmp_path).escena(_thumb(tmp_path), "x")
+    assert e.tomas == [] and e.ambiente == ""
+
+
+def test_todas_las_fotos_son_de_noche_y_con_la_luz_de_relleno():
+    txt = ImageTexts(personaje="A creature.", accion="It waits.", lugar="A forest.")
+    for luz in cargar_arte().luces.values():
+        for p in (
+            textos.pedido_de_foto(txt, luz.pedido, "Cold air."),
+            textos.pedido_de_toma(txt, luz.pedido, "Cold air.", "Seen from the floor."),
+        ):
+            assert "It is night and the sky is black." in p and "hidden fill light" in p
+            assert luz.pedido in p and "Cold air." in p and "{" not in p
 
 
 # ── lo que tapa (P1, ronda 4) ─────────────────────────────────────────────────────

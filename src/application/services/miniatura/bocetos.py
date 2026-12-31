@@ -91,6 +91,20 @@ def storyboard(
     return Image.composite(fig, lugar, visible), visible
 
 
+def acercar(sb: Image.Image, cabeza: Image.Image | None, parte: float) -> Image.Image:
+    """Spec-960 D10: sus bocetos juntos, más de cerca, con la cabeza arriba del centro."""
+    w, h = round(sb.width * parte), round(sb.height * parte)
+    caja = cabeza and cabeza.convert("L").resize(sb.size).point(_umbral).getbbox()
+    x0, y0, x1, y1 = caja or (0, 0, sb.width, sb.height)
+    x = min(max(round((x0 + x1) / 2 - w / 2), 0), sb.width - w)
+    y = min(max(round((y0 + y1) / 2 - h * 0.42), 0), sb.height - h)
+    return sb.crop((x, y, x + w, y + h)).resize(sb.size, Image.Resampling.LANCZOS)
+
+
+def _umbral(v: int) -> int:
+    return 255 if v > 127 else 0
+
+
 def entera(
     boceto_figura: Image.Image, boceto_lugar: Image.Image, plantilla: Plantilla | None, arte: Arte
 ) -> Image.Image:

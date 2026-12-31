@@ -4,6 +4,8 @@ hacen los modelos locales (Spec-820 D1).
 - `separar`: de lo que escribió la autora, cómo es la figura y qué hace (en inglés y en positivo:
   los modelos de imagen dibujan todo lo que se nombra, D27) y, mirando el boceto del lugar, desde
   dónde se ve y qué hay (sin luz ni niebla: la luz la elige la autora, D4).
+- `leer_escena` (Spec-960 D8): lee todo junto, también la historia, y dice qué escena entendió, qué
+  da miedo, el ambiente y dos tomas propias.
 - `nombrar` y `elegir`: qué tapa a la figura (P1, ronda 4). La IA nombra las cosas del lugar, SAM 3
   las recorta y la IA elige, en una lámina numerada, las que quedan delante según su texto.
 """
@@ -17,12 +19,14 @@ from pydantic import BaseModel
 from src.application.services.authoring.structured_llm import generate_structured
 from src.application.services.miniatura.arte import texto
 from src.domain.interfaces import ImagenEntrada, LLMProvider
-from src.domain.thumbnail import ImageTexts, ThumbnailInput
+from src.domain.thumbnail import ImageTexts, Scene, Shot, ThumbnailInput
 
 ROLE = "miniatura"
 # Lado mayor de una imagen para la IA: alcanza para ver el trazo y queda lejos de los topes de
 # las API (Claude reduce a ~1 568 px y no acepta más de 5 MB por imagen).
 LADO_MAX = 1536
+# De la historia, hasta acá: alcanza para entender la escena
+HISTORIA_MAX = 6000
 
 
 class _Salida(BaseModel):
@@ -40,6 +44,19 @@ class _Cosas(BaseModel):
 
 class _Elegidas(BaseModel):
     tapan: list[int]
+
+
+class _Toma(BaseModel):
+    nombre: str
+    pedido: str
+
+
+class _Escena(BaseModel):
+    entendi: str
+    miedo: str
+    ambiente: str
+    toma_1: _Toma
+    toma_2: _Toma
 
 
 def _accion(i: ThumbnailInput) -> str:
@@ -99,6 +116,46 @@ async def separar(
     )
 
 
+def pedido_de_escena(i: ThumbnailInput, luz: str, historia: str) -> str:
+    return texto(
+        "ia_escena_pedido",
+        escena=i.scene_text.strip() or "-",
+        personaje=i.figure_description,
+        accion=_accion(i),
+        lugar=i.place_description,
+        luz=luz,
+        historia=historia.strip()[:HISTORIA_MAX] or "-",
+    )
+
+
+async def leer_escena(
+    llm: LLMProvider,
+    i: ThumbnailInput,
+    luz: str,
+    historia: str,
+    input_hash: str,
+    bocetos: list[Path],
+) -> Scene:
+    r, _ = await generate_structured(
+        llm,
+        role=ROLE,
+        prompt=pedido_de_escena(i, luz, historia),
+        system_prompt=texto("ia_escena"),
+        output=_Escena,
+        images=[boceto_para_la_ia(b) for b in bocetos],
+    )
+    return Scene(
+        entendi=_una_linea(r.entendi),
+        miedo=_una_linea(r.miedo),
+        ambiente=_una_linea(r.ambiente),
+        tomas=[
+            Shot(nombre=_una_linea(t.nombre), pedido=_una_linea(t.pedido))
+            for t in (r.toma_1, r.toma_2)
+        ],
+        input_hash=input_hash,
+    )
+
+
 async def nombrar(
     llm: LLMProvider, i: ThumbnailInput, boceto_lugar: Path, cuantas: int
 ) -> list[str]:
@@ -139,8 +196,40 @@ async def elegir(
     return sorted(set(r.tapan))
 
 
-def pedido_de_foto(txt: ImageTexts, luz: str) -> str:
-    """El pedido de la foto (Klein): el lugar y la acción de la IA, la luz que eligió la autora."""
+def que_la_tapa(txt: ImageTexts) -> str:
+    """Spec-960 D14: lo que la IA eligió como delante de la figura, dicho en el pedido de la foto
+    (antes solo se recortaba del dibujo y el modelo no sabía que estaba medio oculta)."""
+    cosas = [txt.cosas[k - 1] for k in txt.tapan if 0 < k <= len(txt.cosas)]
+    return texto("oculto", cosas=", ".join(dict.fromkeys(cosas))) if cosas else ""
+
+
+def _pedido(paso: str, txt: ImageTexts, luz: str, ambiente: str, **mas: str) -> str:
     return _una_linea(
-        texto("foto_klein", lugar=txt.lugar, luz=luz, accion=txt.accion, personaje=txt.personaje)
+        texto(
+            paso,
+            lugar=txt.lugar,
+            luz=luz,
+            ambiente=ambiente,
+            personaje=txt.personaje,
+            oculto=que_la_tapa(txt),
+            **mas,
+        )
     )
+
+
+def pedido_de_foto(txt: ImageTexts, luz: str, ambiente: str = "") -> str:
+    """El pedido de la foto (Klein): el lugar y la acción de la IA, la luz que eligió la autora, lo
+    que tapa a la figura y el ambiente de la escena (Spec-960)."""
+    return _pedido("foto_klein", txt, luz, ambiente, accion=txt.accion)
+
+
+def pedido_de_libre(txt: ImageTexts, luz: str, fondo: str, ambiente: str, encuadre: str) -> str:
+    """Spec-960 D10: parte de su dibujo, con otro encuadre y la luz detrás, como en el canal."""
+    return _pedido(
+        "foto_libre", txt, luz, ambiente, accion=txt.accion, fondo=fondo, encuadre=encuadre
+    )
+
+
+def pedido_de_toma(txt: ImageTexts, luz: str, ambiente: str, toma: str) -> str:
+    """Spec-960 D10: la mirada propia de la IA, sin copiar su composición."""
+    return _pedido("foto_toma", txt, luz, ambiente, toma=toma)

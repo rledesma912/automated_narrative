@@ -29,14 +29,25 @@ nombres_viejos:
   fiel_foto: "Como la dibujaste, más foto"
   parecida_angulo: "Parecida: otro ángulo"
   parecida_pose: "Parecida: otra pose"
+  toma_1: "Otra mirada 1"
+  con_niebla: "La primera, con un poco de niebla"
 
 # E11 (T6.3): el personaje de Qwen sale como render de videojuego; Z-Image lo «fotografía».
 # 0,45–0,55 les gustaron a Yael y al usuario; a 0,55 se pierde el boceto (hocico, esqueleto).
 personaje: { cambio_foto: 0.50 }
 
 # C5 / D23: el color. «desaturado» = la saturación media (de lo que no es negro) hasta `tope`
-# (la mediana de las 36 recientes de Yael), sin tocar los acentos cálidos.
-color: { tope_desaturado: 40 }
+# (antes 40, la mediana de las 36 recientes de Yael), sin tocar los acentos cálidos.
+# Spec-960 D4: el color no apaga la foto. `tono` = cuánto pesa el tono sobre el color real; después
+# se estira el contraste: lo más oscuro (`sombras`, qué parte) a negro y lo más claro (`luces`) a
+# `techo`. Con menos rango que `rango_minimo` no se toca (una foto lisa).
+color: { tope_desaturado: 70, tono: 0.7, sombras: 0.02, luces: 0.995, techo: 235, rango_minimo: 60 }
+
+# Spec-960 D13: de noche como en el canal (131 miniaturas: 18 % de la foto iluminada, 66 % casi
+# negra). La luz queda en la figura y alrededor, y se apaga hacia los bordes: arranca en `desde` y
+# sube hasta que lo iluminado (más de `brillo`) no pase de `iluminado`. `lejos` y `borde` = cuánta
+# luz queda, con toda la fuerza, lejos de la figura y en el borde. La figura no se oscurece.
+noche: { desde: 0.4, iluminado: 0.16, brillo: 60, lejos: 0.15, borde: 0.1 }
 
 # D25: el tono sale del lugar, frío y desaturado, en toda la imagen. Spec-820 D4: el bosque y la
 # niebla van en gris frío azulado (como la de Peter de Yael); el verde queda para elegirlo. `lugares` = palabras que,
@@ -47,23 +58,24 @@ tonos:
     nombre: "Gris frío azulado (bosque, niebla)"
     # Spec-840 D8: Yael eligió el azul «más acentuado» (antes [[3,5,8],[86,98,108],[222,230,237]]
     # a 0,6: casi blanco y negro). Medido: b − r +46, saturación 117 (su Peter +23 / 51).
-    colores: [[0, 8, 14], [52, 86, 108], [196, 226, 240]]
+    # Spec-960: medios y luces más claros (antes [52,86,108] y [196,226,240]).
+    colores: [[0, 6, 11], [86, 114, 132], [236, 244, 248]]
     fuerza: 1.0
     lugares: [bosque, niebla, selva, monte, pinos, cerro, sierra, montaña]
   verde:
     nombre: "Verde (campo)"
-    colores: [[4, 10, 6], [70, 92, 74], [205, 225, 208]]
-    fuerza: 0.55
+    colores: [[3, 8, 5], [96, 118, 100], [236, 246, 238]]
+    fuerza: 0.8
     lugares: [campo, maizal, granja, estancia]
   azul:
     nombre: "Azul (mar, agua)"
-    colores: [[3, 6, 14], [62, 80, 108], [200, 214, 235]]
-    fuerza: 0.55
+    colores: [[2, 5, 12], [86, 106, 134], [232, 240, 250]]
+    fuerza: 0.8
     lugares: [mar, lago, laguna, río, playa, lluvia, barco, puerto, faro, océano, muelle, isla]
   gris_frio:
     nombre: "Gris frío (casa, pueblo, ciudad)"
-    colores: [[5, 7, 9], [80, 88, 94], [215, 222, 228]]
-    fuerza: 0.55
+    colores: [[4, 6, 8], [104, 112, 118], [238, 242, 245]]
+    fuerza: 1.0
     lugares: []
   halloween:
     nombre: "Halloween (naranja solo en la luz)"
@@ -105,6 +117,11 @@ titulo:
   duracion: [200, 100]      # la esquina de la duración de YouTube (ancho, alto)
   tapa_cara: 0.005          # cuánto del bloque puede caer en la cara o en las luces
   tapa_figura: 0.10
+  # Spec-950: si no hay lugar (la figura ocupa casi todo), se cuida solo lo que se ve de ella
+  se_ve: 0.15               # qué parte de la figura, la más clara, se cuenta como lo que se ve
+  tapa_lo_que_se_ve: 0.10   # cuánto del bloque puede caer ahí
+  renglones_a_mano: 5       # «Acomodar»: hasta cuántos renglones
+  letra_a_mano: [24, 260]   # y el tamaño de la letra, del más chico al más grande
   distancia: 0.16           # «Probar otro lugar»: cuánto se aparta un lugar de otro
   lugares: 6
   enlaces: [DE, DEL, EL, LA, LAS, LOS, AL, EN, CON, A, "Y", MI, ME, SU, SI, TE, LO, POR, UN, UNA, SE, QUE, PARA]
@@ -116,26 +133,42 @@ luces:
   oscuro:
     nombre: "Casi a oscuras"
     ayuda: "La noche, sin luz a la vista"
-    pedido: "A faint cold glow from the night sky softly lights the scene, enough to see what is outside and in the background; there is no moon and no lamp in view."
+    pedido: "A weak cold light from the night sky falls on the scene from above and from one side; its source stays out of view."
+    fondo: "The only paler place is the open space right behind the figure, filled with a faint cold haze, and the outline of the figure cuts out sharply against it."
   luna:
     nombre: "La luna"
     ayuda: "Si querés verla, dibujala"
-    pedido: "Cold moonlight lights the scene; the moon itself appears only if it is drawn in the first image."
+    pedido: "Weak cold moonlight falls on the scene from one side; the moon itself appears only if it is drawn in the first image."
+    fondo: "The only bright place is the open space right behind the figure, filled with pale moonlit haze, and the outline of the figure cuts out sharply against it."
   atras:
     nombre: "Desde atrás"
-    ayuda: "La figura recortada contra la luz"
-    pedido: "Backlit: a dim cold light comes from behind the figure, outside, so the figure stands out as a dark silhouette, and the part of it covered by cloth or a wall shows through as a soft dark shadow on it."
+    ayuda: "Le dibuja el borde y pasa por las telas"
+    pedido: "Weak cold moonlight comes from outside, behind the figure, so the dark sky and the air behind it are a little lighter than the figure and its edge is softly lit; where cloth hangs between the light and the figure, the light passes through the cloth and the figure shows on it as a soft dark shadow."
+    fondo: "The only bright place is the open space right behind the figure, filled with pale moonlit haze, and the outline of the figure cuts out sharply against it."
   cerca:
     nombre: "Una luz cerca"
     ayuda: "Una vela, un farol, el fuego, una linterna: dibujala donde está"
-    pedido: "Warm light comes only from the light sources drawn in the first image (candles, a lantern, fire, carved pumpkins, a lamp); everything else is in deep shadow."
+    pedido: "The only light in view is the weak warm light of the light sources drawn in the first image (candles, a lantern, fire, carved pumpkins, a lamp)."
+    fondo: "It touches only the figure and what is right beside it, and dies out a step away."
 
-# Spec-890 §13.2: la quinta, siempre: la primera opción (mismos bocetos, misma semilla) con un poco
-# de niebla. La saca el modelo en la foto: `pedido` se suma al de la luz. Nada de niebla con Python.
-con_niebla:
-  clave: con_niebla
-  nombre: "La primera, con un poco de niebla"
-  pedido: "Outdoors, far behind the figure, a little thin mist lies low over the ground; the figure and everything near it stay crisp and clear."
+# Spec-960 D10: las 5 opciones. Cuántas salen de su dibujo (las primeras de `composiciones` o de
+# `plantillas`); después las libres, que parten de sus dos bocetos juntos (así no se pierden la pose
+# ni lo que la tapa) con otro encuadre, y al final la mirada muy de cerca de la IA (la segunda toma
+# de la escena). `como`: cerca (recorta alrededor de la cabeza, `parte` del cuadro) o espejo.
+de_su_dibujo: 2
+libres:
+  libre_1: { nombre: "Más cerca", como: cerca, parte: 0.74, encuadre: "It is a closer view: the head is large in the frame." }
+  libre_2: { nombre: "Del otro lado", como: espejo, encuadre: "" }
+tomas:
+  toma_2: { nombre: "Otra mirada" }
+
+# Spec-960 D12: a veces el modelo dibuja una segunda cabeza. SAM 3 las busca por su nombre (`:4` =
+# hasta cuatro); una que mide menos que `minimo` de la más grande no cuenta. Se repite la foto con
+# otra semilla hasta `intentos` veces y queda la que tenga menos.
+cabezas: { texto: "head:4", umbral: 0.4, minimo: 0.25, intentos: 3 }
+
+# Spec-960 D11: «Más clara» (para editar) = la terminada con esta parte de la foto iluminada encima.
+mas_clara: 0.35
 
 # Spec-890 P1: lo que tapa a la figura. La IA nombra hasta `cosas` cosas del lugar, SAM 3 las
 # recorta (umbral) y la IA elige las que tapan `votos` veces: gana la mayoría.

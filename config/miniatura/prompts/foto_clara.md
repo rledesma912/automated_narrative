@@ -1,0 +1,1 @@
+The same photograph as the first image: exactly the same picture, same framing, same figure, same pose, every shape in exactly the same place. Only the exposure changes: now it is evenly and brightly lit by large soft white studio lights, like an unedited raw photo with open shadows. All the details and the natural colors of the dark areas are clearly visible. Sharp focus.

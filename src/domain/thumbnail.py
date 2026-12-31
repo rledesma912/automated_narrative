@@ -39,6 +39,8 @@ class ThumbnailInput(BaseModel):
     # Spec-890 D4: «¿De dónde viene la luz?» (una clave de `luces` en arte.yaml; una que ya no
     # existe vale la primera)
     light: str = "oscuro"
+    # Spec-960 D9: la escena contada por ella ("" = vale lo que entendió la IA)
+    scene_text: str = ""
 
 
 class Part(BaseModel):
@@ -66,12 +68,30 @@ class ImageTexts(BaseModel):
     tapa_hash: str = ""
 
 
+class Shot(BaseModel):
+    """Spec-960 D10: otra mirada de la misma escena, que propone la IA."""
+
+    nombre: str = ""
+    pedido: str = ""  # en inglés
+
+
+class Scene(BaseModel):
+    """Spec-960 D8: la escena que entendió la IA de los bocetos, los textos y la historia."""
+
+    entendi: str = ""
+    miedo: str = ""
+    ambiente: str = ""  # en inglés: va en el pedido de todas las fotos
+    tomas: list[Shot] = Field(default_factory=list)
+    input_hash: str = ""
+
+
 class ThumbnailImage(BaseModel):
-    """Una de las 4 opciones."""
+    """Una de las 5 opciones."""
 
     template: str  # la plantilla (D21) o, con la casilla, la composición (Spec-840)
     file: str
     fused: bool = True
+    nombre: str = ""  # Spec-960: el de la toma (vacío = el del catálogo)
 
 
 class TitleImage(BaseModel):
@@ -88,6 +108,7 @@ class TitleImage(BaseModel):
     x: int
     y: int
     place: int = 0  # cuál de los lugares posibles («Probar otro lugar»)
+    revisar: bool = False  # Spec-950: no había lugar bueno, puede tapar algo
 
 
 class Batch(BaseModel):
@@ -112,6 +133,7 @@ class Thumbnail(BaseModel):
     input: ThumbnailInput = Field(default_factory=ThumbnailInput)
     parts: dict[str, Part] = Field(default_factory=dict)  # "personaje" | "escenario" | "importante"
     texts: ImageTexts | None = None  # T3.3: se reusa mientras no cambien las descripciones
+    scene: Scene | None = None  # Spec-960: se reusa mientras no cambie lo que lee
     batches: list[Batch] = Field(default_factory=list)
     updated_at: datetime = Field(default_factory=now_argentina)
 

@@ -78,8 +78,8 @@ def test_en_halloween_el_naranja_sale_de_la_calabaza():  # Spec-860 D2
     out = im_.colorear(im, _figura_en_cuadro(a), "desaturado", "halloween", a)
     r, _, b = out.getpixel((860, 600))
     assert r > b + 10  # al lado de la calabaza
-    assert out.getpixel((850, 180)) == (80, 80, 80)  # la cabeza, gris
-    assert out.getpixel((200, 500)) == (80, 80, 80)  # el fondo
+    for xy in ((850, 180), (200, 500)):  # la cabeza y el fondo, grises
+        assert len(set(out.getpixel(xy))) == 1
 
 
 # ── Spec-890: las opciones con la casilla y las de antes ─────────────────────────
@@ -93,7 +93,33 @@ def test_arte_tiene_las_4_composiciones_y_no_chocan_con_las_plantillas():
     assert a.nombres()["fiel"] == "Como la dibujaste"
     assert a.nombres()["parecida_pose"] == "Parecida: otra pose"
     assert a.nombres()["con_niebla"] == "La primera, con un poco de niebla"
-    assert len(a.nombres()) == 13
+    assert a.nombres()["toma_1"] == "Otra mirada 1"  # Spec-960
+    assert a.nombres()["libre_1"] == "Más cerca"
+    assert len(a.nombres()) == 17
+
+
+def test_el_color_no_apaga_la_foto():
+    """Spec-960 D4: lo claro llega arriba y lo oscuro queda negro, con cada tono; una foto lisa
+    o que ya tiene luz no se toca de más."""
+    a = arte()
+    noche = Image.linear_gradient("L").resize((320, 180)).point(lambda v: v * 110 // 255)
+    alfa = Image.new("L", (320, 180), 255)
+    for tono in a.tonos:
+        luz = im_.medir_luz(im_.colorear(noche.convert("RGB"), alfa, "desaturado", tono, a))
+        assert luz["p95"] > im_.medir_luz(noche.convert("RGB"))["p95"] + 60, tono
+        assert luz["p5"] < 15, tono
+    lisa = _color(rgb=(80, 80, 80))
+    assert im_.contraste(lisa, a).tobytes() == lisa.tobytes()
+    clara = Image.linear_gradient("L").resize((320, 180)).convert("RGB")
+    assert im_.contraste(clara, a).getpixel((160, 179))[0] >= 245
+
+
+def test_la_mas_clara_es_la_terminada_con_luz_encima():  # Spec-960 D11
+    a = arte()
+    final, luz = _color(rgb=(20, 20, 20)), _color(w=640, h=360, rgb=(220, 180, 120))
+    r, _, b = im_.aclarar(final, luz, "desaturado", a).getpixel((5, 5))
+    assert 60 < r < 130 and r > b
+    assert len(set(im_.aclarar(final, luz, "byn", a).getpixel((5, 5)))) == 1
 
 
 def test_una_clave_repetida_no_carga():
@@ -112,7 +138,7 @@ def test_el_azul_se_ve_azulado():
     """D8: Yael eligió el «más acentuado»: el tinte de los medios tonos se nota (b − r ≥ 30)."""
     a = arte()
     gris = Image.linear_gradient("L").resize((320, 180)).convert("RGB")
-    out = im_.colorear(gris, Image.new("L", (320, 180), 0), "desaturado", "gris_azul", a)
+    out = im_.colorear(gris, Image.new("L", (320, 180), 255), "desaturado", "gris_azul", a)
     r, _, b = out.getpixel((160, 90))
     assert b - r >= 30
 
@@ -155,8 +181,34 @@ def test_la_luz_de_una_lampara_en_la_pared_no_queda_en_parches():
     out = im_.colorear(im, Image.new("L", (w, h), 0), "desaturado", "gris_azul", a)
     fila = [out.getpixel((x, 150)) for x in range(80, w)]
     assert all(b >= r for r, _, b in fila)  # toda la pared, azulada
-    assert max(abs(p[0] - q[0]) for p, q in zip(fila, fila[1:], strict=False)) <= 3  # sin saltos
+    assert max(abs(p[0] - q[0]) for p, q in zip(fila, fila[1:], strict=False)) <= 5  # sin saltos
     r, _, b = out.getpixel((40, 40))
     assert r > b + 30  # la pantalla, cálida
     r, _, b = out.getpixel((305, 35))
     assert r > b + 80  # el ojo, rojo
+
+
+def test_es_de_noche_y_la_figura_se_ve():
+    """Spec-960 D13: una foto muy iluminada queda como las del canal: la luz en la figura y los
+    bordes casi negros; una que ya es oscura casi no cambia."""
+    a = arte()
+    alfa = Image.new("L", (1280, 720), 0)
+    ImageDraw.Draw(alfa).rectangle((560, 200, 720, 600), fill=255)
+    clara = Image.new("RGB", (1280, 720), (120, 120, 120))
+    out = im_.de_noche(clara, alfa, a)
+    assert im_.iluminado(clara, a.noche.brillo) == 1
+    assert out.getpixel((640, 400))[0] >= 110  # la figura no se oscurece
+    assert out.getpixel((5, 5))[0] < 25 and out.getpixel((1200, 400))[0] < 40
+    oscura = im_.de_noche(_color(w=1280, h=720, rgb=(20, 20, 20)), alfa, a)
+    assert oscura.getpixel((640, 400))[0] >= 18
+
+
+def test_las_manchas_chicas_no_son_otra_cabeza():  # Spec-960 D12
+    m = Image.new("L", (640, 360), 0)
+    assert im_.manchas(m, 0.25) == 0
+    d = ImageDraw.Draw(m)
+    d.rectangle((50, 50, 150, 150), fill=255)
+    d.rectangle((300, 50, 320, 70), fill=255)
+    assert im_.manchas(m, 0.25) == 1
+    d.rectangle((400, 50, 480, 130), fill=255)
+    assert im_.manchas(m, 0.25) == 2

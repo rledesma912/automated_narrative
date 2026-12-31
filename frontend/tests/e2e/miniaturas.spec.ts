@@ -98,3 +98,103 @@ test("el texto se guarda solo y se eligen las palabras en color (Spec-850)", asy
   await page.locator("#m-texto").fill("x".repeat(61));
   await expect(page.locator("[data-texto-error]")).toContainText("60 letras");
 });
+
+test("al volver al texto no se corre la página entera (Spec-950)", async ({ page }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  await page.evaluate(() => sessionStorage.setItem("forge:miniatura-texto", "1"));
+  await page.reload();
+  await expect(page.locator("[data-titulo] h3")).toBeInViewport();
+  // El texto se busca corriendo el panel; el menú y el resto del sitio no se mueven.
+  expect(await page.evaluate(() => [document.body.scrollTop, document.documentElement.scrollTop])).toEqual([0, 0]);
+  // Lo que se posiciona adentro del panel no se escapa: en Chrome un campo oculto de «Subir el
+  // boceto» estiraba la página por debajo de la pantalla, y buscar el texto la corría entera.
+  const sueltos = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    return [...main.querySelectorAll<HTMLElement>("*")].filter(
+      (e) => getComputedStyle(e).position === "absolute" && e.offsetParent !== null && !main.contains(e.offsetParent),
+    ).length;
+  });
+  expect(sueltos).toBe(0);
+  await page.locator("main").evaluate((m) => m.scrollTo(0, 0));
+  await expect(page.getByRole("link", { name: "Volver a las miniaturas" })).toBeInViewport();
+});
+
+test("el texto se acomoda a mano: moverlo, agrandarlo, los renglones y la foto (Spec-950)", async ({ page, request }) => {
+  const id = await storyIdByTitle(request, "La ofrenda"); // el arnés le deja una tanda armada
+  const puesto = async () => {
+    const v = await (await request.get(`/api/v1/stories/${id}/thumbnail`)).json();
+    return v.batches[0].titles.find((t: { design: string }) => t.design === "grande");
+  };
+  await page.goto(`/miniaturas/${id}`);
+  await page.locator("#m-texto").fill("No abras la puerta");
+  await expect(page.locator("[data-palabra]")).toHaveCount(4);
+  await page.locator("[data-poner-texto]").click();
+  await expect(page.locator("[data-titulo-opcion]")).toHaveCount(2);
+  const antes = await puesto();
+
+  const dialogo = page.locator("[data-acomodar-dialogo]");
+  const texto = page.locator("[data-acomodar-texto]");
+  const guardar = page.locator("[data-acomodar-guardar]");
+  const abrir = async () => {
+    await page.locator('[data-titulo-opcion="grande"] [data-acomodar]').click();
+    await expect(guardar).toBeEnabled();
+  };
+
+  // Cancelar no toca nada.
+  await abrir();
+  if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA });
+  await texto.press("ArrowDown");
+  await page.locator("[data-acomodar-cancelar]").click();
+  await expect(dialogo).toBeHidden();
+  expect(await puesto()).toEqual(antes);
+
+  // Con las flechas y arrastrando.
+  await abrir();
+  await texto.press("ArrowRight");
+  const a = (await texto.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 90, a.y + a.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  const b = (await texto.boundingBox())!;
+  expect(Math.round(b.x - a.x)).toBe(90);
+  await guardar.click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.locator("[data-titulo] h3")).toBeInViewport();
+  const movido = await puesto();
+  expect(movido.x).toBeGreaterThan(antes.x + 90);
+  expect({ ...movido, x: 0, y: 0, place: 0 }).toEqual({ ...antes, x: 0, y: 0, place: 0 });
+
+  // Más chico, en otra cantidad de renglones y en la otra foto.
+  await abrir();
+  await page.locator('label:has([name="acomodar_renglones"][value="2"])').click();
+  await page.locator("[data-acomodar-letra]").fill("60");
+  await page.locator('[name="acomodar_foto"]:not(:checked) ~ span').first().click();
+  await expect(guardar).toBeEnabled();
+  await guardar.click();
+  await expect(dialogo).toBeHidden();
+  await expect.poll(async () => (await puesto()).px).toBe(60);
+  const cambiado = await puesto();
+  expect(cambiado.lines).toHaveLength(2);
+  expect(cambiado.template).not.toBe(antes.template);
+});
+
+test("la IA lee la escena, se corrige y pregunta antes de pisarla (Spec-960)", async ({ page, request }) => {
+  await page.goto(`/miniaturas/${STORY_ID}`);
+  await page.locator('[data-boceto="escenario"] [data-subir-boceto]').setInputFiles({
+    name: "escenario.png", mimeType: "image/png", buffer: PNG,
+  });
+  await expect(page.locator('[data-boceto="escenario"] [data-boceto-img]')).toBeVisible();
+  await page.locator("[data-leer-escena]").click();
+  await expect(page.locator("#m-escena")).toHaveValue(/La criatura entra por la ventana/, { timeout: 20000 });
+  await expect(page.locator("[data-miedo]")).toContainText("ya está adentro");
+
+  await page.locator("#m-escena").fill("Se asoma apenas, la vemos desde el pasillo.");
+  const escena = async () => (await (await request.get(`/api/v1/stories/${STORY_ID}/thumbnail`)).json()).input.scene_text;
+  await expect.poll(escena).toBe("Se asoma apenas, la vemos desde el pasillo.");
+  await page.reload();
+  await page.locator("[data-leer-escena]").click();
+  await page.locator("#forge-confirm").getByRole("button", { name: "Leer de nuevo" }).click();
+  await expect(page.locator("#m-escena")).toHaveValue(/La criatura entra por la ventana/, { timeout: 20000 });
+  expect(await escena()).toBe("");
+});

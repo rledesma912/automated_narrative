@@ -10,6 +10,14 @@ import re
 def mock_structured(role: str | None, schema: dict, prompt: str = "") -> dict:
     if role == "miniatura" and "cosas" in schema.get("properties", {}):
         return {"cosas": ["tree trunk", "grass"]}  # Spec-890: las cosas del boceto del lugar
+    if role == "miniatura" and "toma_1" in schema.get("properties", {}):  # Spec-960: la escena
+        return {
+            "entendi": "La criatura entra por la ventana y la vemos desde la cama.",
+            "miedo": "Que ya está adentro.",
+            "ambiente": "A cold still night; the weak light only finds the edges.",
+            "toma_1": {"nombre": "Desde abajo", "pedido": "Seen from the floor."},
+            "toma_2": {"nombre": "Más cerca", "pedido": "A closer view of its face."},
+        }
     if role == "miniatura" and "tapan" in schema.get("properties", {}):
         return {"tapan": [1]}  # Spec-890: el tronco tapa a la figura
     if role == "guion" and "frases" in schema.get("properties", {}):

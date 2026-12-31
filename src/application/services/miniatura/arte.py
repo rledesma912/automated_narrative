@@ -7,7 +7,7 @@ por defecto que exista, las luces (D4) y lo que tapa (P1). Los prompts de cada p
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -46,6 +46,22 @@ class PersonajeArte(BaseModel):
 
 class ColorArte(BaseModel):
     tope_desaturado: float = 40
+    # Spec-960 D4: cuánto pesa el tono y el contraste del final
+    tono: float = Field(default=0.7, ge=0, le=1)
+    sombras: float = Field(default=0.02, ge=0, lt=0.5)
+    luces: float = Field(default=0.995, gt=0.5, le=1)
+    techo: int = Field(default=235, ge=128, le=255)
+    rango_minimo: int = 60
+
+
+class NocheArte(BaseModel):
+    """Spec-960 D13: la luz en la figura y el resto, casi negro, como en el canal."""
+
+    desde: float = Field(default=0.4, ge=0, le=1)
+    iluminado: float = Field(default=0.16, gt=0, le=1)
+    brillo: int = Field(default=60, ge=1, le=254)
+    lejos: float = Field(default=0.15, ge=0, le=1)
+    borde: float = Field(default=0.1, ge=0, le=1)
 
 
 class Tono(BaseModel):
@@ -83,6 +99,11 @@ class Titulo(BaseModel):
     duracion: Annotated[list[int], Field(min_length=2, max_length=2)]
     tapa_cara: float = 0.005
     tapa_figura: float = 0.10
+    # Spec-950: cuando con lo de arriba no hay lugar
+    se_ve: float = Field(default=0.15, gt=0, lt=1)
+    tapa_lo_que_se_ve: float = 0.10
+    renglones_a_mano: int = 5
+    letra_a_mano: Annotated[list[int], Field(min_length=2, max_length=2)] = [24, 260]
     distancia: float = 0.16
     lugares: int = 6
     enlaces: list[str] = Field(default_factory=list)
@@ -101,14 +122,25 @@ class OpcionLuz(BaseModel):
     nombre: str
     ayuda: str
     pedido: str  # en inglés, tal cual al pedido de la foto
+    fondo: str  # Spec-960: dónde queda la única zona clara, en las libres
 
 
-class ConNiebla(BaseModel):
-    """Spec-890 §13.2: la quinta opción, la primera con un poco de niebla."""
+class Libre(BaseModel):
+    """Spec-960 D10: sus bocetos juntos, con otro encuadre."""
 
-    clave: str
     nombre: str
-    pedido: str  # en inglés, se suma al de la luz
+    como: Literal["cerca", "espejo"]
+    parte: float = Field(default=0.74, gt=0.3, le=1)
+    encuadre: str = ""  # en inglés
+
+
+class Cabezas(BaseModel):
+    """Spec-960 D12: que no aparezca una segunda criatura."""
+
+    texto: str = "head:4"
+    umbral: float = Field(default=0.4, gt=0, lt=1)
+    minimo: float = Field(default=0.25, gt=0, lt=1)
+    intentos: int = Field(default=3, ge=1)
 
 
 class Tapa(BaseModel):
@@ -127,9 +159,14 @@ class Arte(BaseModel):
     nombres_viejos: dict[str, str] = Field(default_factory=dict)
     personaje: PersonajeArte = Field(default_factory=PersonajeArte)
     color: ColorArte = Field(default_factory=ColorArte)
+    noche: NocheArte = Field(default_factory=NocheArte)
     titulo: Titulo  # Spec-850
     luces: dict[str, OpcionLuz]  # Spec-890 D4: la primera es la de siempre
-    con_niebla: ConNiebla
+    de_su_dibujo: int = Field(default=2, ge=1, le=4)  # Spec-960 D10
+    libres: dict[str, Libre]
+    tomas: dict[str, Composicion]
+    cabezas: Cabezas = Field(default_factory=Cabezas)
+    mas_clara: float = Field(default=0.35, ge=0, le=1)  # Spec-960 D11
     tapa: Tapa = Field(default_factory=Tapa)  # Spec-890 P1
     tonos: dict[str, Tono]
     tono_por_defecto: str
@@ -145,7 +182,12 @@ class Arte(BaseModel):
     def _tono(self) -> "Arte":
         if self.tono_por_defecto not in self.tonos:
             raise ValueError(message("miniatura.arte_tono_inexistente", tono=self.tono_por_defecto))
-        for clave in [*self.composiciones, *self.nombres_viejos, self.con_niebla.clave]:
+        for clave in [
+            *self.composiciones,
+            *self.nombres_viejos,
+            *self.libres,
+            *self.tomas,
+        ]:
             if clave in self.plantillas:
                 raise ValueError(message("miniatura.arte_clave_repetida", clave=clave))
         if not self.luces:
@@ -161,7 +203,8 @@ class Arte(BaseModel):
         return luz if luz in self.luces else self.luz_por_defecto
 
     def opciones(self, en_su_lugar: bool) -> dict[str, str]:
-        """Las 4 composiciones que se arman (clave → nombre en pantalla), sin la de la niebla."""
+        """Las que salen de su dibujo (clave → nombre en pantalla): se arman las primeras
+        `de_su_dibujo`."""
         fuente = self.composiciones if en_su_lugar else self.plantillas
         return {k: v.nombre for k, v in fuente.items()}
 
@@ -170,7 +213,7 @@ class Arte(BaseModel):
         return {
             **self.opciones(False),
             **self.opciones(True),
-            self.con_niebla.clave: self.con_niebla.nombre,
+            **{k: v.nombre for k, v in {**self.libres, **self.tomas}.items()},
             **self.nombres_viejos,
         }
 

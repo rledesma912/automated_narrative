@@ -19,6 +19,7 @@ class FakeComfy:
         self.valores: list[dict] = []  # lo que recibió cada llamada (sin las entradas)
         self.cosas: dict[str, tuple[float, float, float, float]] = {}  # nombre → caja de 0 a 1
         self.no_encuentra: set[str] = set()
+        self.dos_cabezas = 0  # Spec-960: en cuántas fotos «aparece» una segunda cabeza
 
     async def vram_libre_mb(self) -> float:
         if self.vram <= 0:
@@ -39,7 +40,13 @@ class FakeComfy:
         if receta == "sam3_texto":
             w, h = entrada.size
             m = Image.new("L", (w, h), 0)
-            if valores["texto"] not in self.no_encuentra:
+            if valores["texto"].startswith("head"):  # Spec-960 D12: las cabezas de una foto
+                d = ImageDraw.Draw(m)
+                d.rectangle((w * 0.4, h * 0.1, w * 0.55, h * 0.35), fill=255)
+                if self.dos_cabezas > 0:
+                    self.dos_cabezas -= 1
+                    d.rectangle((w * 0.7, h * 0.1, w * 0.85, h * 0.35), fill=255)
+            elif valores["texto"] not in self.no_encuentra:
                 x0, y0, x1, y1 = self.cosas.get(valores["texto"], (0.5, 0, 1, 1))
                 ImageDraw.Draw(m).rectangle((x0 * w, y0 * h, x1 * w - 1, y1 * h - 1), fill=255)
             m.save(destino)

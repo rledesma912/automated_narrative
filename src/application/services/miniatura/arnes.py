@@ -6,11 +6,14 @@
               → PNG con alfa
   lo que tapa la IA nombra las cosas del boceto del lugar → `sam3_texto` las recorta → la IA
               elige en una lámina numerada las que quedan delante (tres veces, gana la mayoría)
-  5 opciones  sus dos bocetos juntos sin lo que queda tapado (`bocetos.storyboard`; con la
-              casilla, donde dibujó la figura; sin la casilla, según la plantilla) →
-              `klein_bocetos` (los bocetos y la figura hecha, el pedido con la luz que eligió) →
-              color → JPG. Con la casilla, cuatro semillas.
-              La quinta es la primera con un poco de niebla, pedida al modelo.
+  la escena   la IA lee todo junto (también la historia) y dice qué escena entendió, el ambiente
+              y dos tomas propias (Spec-960); lo que ella corrigió manda
+  5 opciones  dos de su dibujo, dos libres y una mirada propia de la IA. De su dibujo: sus dos
+              bocetos juntos sin lo que queda tapado (`bocetos.storyboard`; con la casilla, donde
+              dibujó la figura; sin ella, según la plantilla) → `klein_bocetos` (los bocetos y la
+              figura hecha) → color → JPG. Las libres (Spec-960 D10) parten de esos mismos
+              bocetos juntos, más de cerca o espejados. La mirada propia usa la figura y su lugar.
+              A cada foto se le cuentan las cabezas: con una de más, se repite (D12).
 
 La figura y lo que tapa se reusan mientras no cambien sus bocetos ni sus textos (hash). La foto sin
 color y la figura visible de cada opción quedan guardadas: cambiar el color o el tono no vuelve a
@@ -26,7 +29,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from src.application.services.gpu import esperar_gpu
 from src.application.services.miniatura import bocetos, titulo
@@ -41,6 +44,7 @@ from src.domain.thumbnail import (
     Batch,
     ImageTexts,
     Part,
+    Scene,
     Thumbnail,
     ThumbnailImage,
     ThumbnailInput,
@@ -130,6 +134,23 @@ class Arnes:
         else:
             thumb.texts = await textos_.separar(self.llm, i, h, bocetos)
         return thumb.texts
+
+    # ── la escena (Spec-960 D8) ──────────────────────────────────────────────────
+    async def escena(self, thumb: Thumbnail, historia: str) -> Scene:
+        """Qué escena quiso contar, leyendo todo junto; se reusa mientras no cambie nada de eso.
+        Lo que ella corrigió (`scene_text`) va en el pedido y manda."""
+        if self.llm is None:
+            return thumb.scene or Scene()
+        i = thumb.input
+        bocetos_ = [self.carpeta / i.character_sketch, self.carpeta / i.scene_sketch]
+        luz = self.arte.luces[self.arte.luz_valida(i.light)]
+        pedido = textos_.pedido_de_escena(i, f"{luz.nombre}. {luz.ayuda}.", historia)
+        h = _hash(pedido, texto("ia_escena"), *(b.read_bytes() for b in bocetos_))
+        if thumb.scene is None or thumb.scene.input_hash != h:
+            thumb.scene = await textos_.leer_escena(
+                self.llm, i, f"{luz.nombre}. {luz.ayuda}.", historia, h, bocetos_
+            )
+        return thumb.scene
 
     # ── lo que tapa a la figura (Spec-890 P1) ────────────────────────────────────
     async def lo_que_tapa(self, thumb: Thumbnail, txt: ImageTexts) -> Image.Image | None:
@@ -246,11 +267,13 @@ class Arnes:
         )
         return destino
 
-    async def armar(self, thumb: Thumbnail) -> AsyncIterator[Etapa | Batch]:
-        """Arma una tanda de 5. Va avisando las etapas y al final entrega la tanda."""
+    async def armar(self, thumb: Thumbnail, historia: str = "") -> AsyncIterator[Etapa | Batch]:
+        """Arma una tanda de 5. `historia`: de qué trata (Spec-960). Va avisando las etapas y al final entrega la tanda."""
         validar(thumb, self.carpeta)
         t0 = time.monotonic()
         txt = await self.textos(thumb)  # antes de la GPU: si la IA no atiende, falla ya
+        yield Etapa(JobStage.ESCENA)
+        escena = await self.escena(thumb, historia)
         async for e in self.esperar_gpu():
             yield e
         semilla_piezas = (
@@ -265,10 +288,9 @@ class Arnes:
         semilla = random.randint(1, 1_000_000)
         i = thumb.input
         tono = self.arte.tono_valido(i.tone, i.place_description)
-        luz = self.arte.luces[self.arte.luz_valida(i.light)].pedido
-        pedido = textos_.pedido_de_foto(txt, luz)
-        niebla = self.arte.con_niebla
-        pedido_niebla = textos_.pedido_de_foto(txt, f"{luz} {niebla.pedido}")
+        luz = self.arte.luces[self.arte.luz_valida(i.light)]
+        amb = escena.ambiente
+        pedido = textos_.pedido_de_foto(txt, luz.pedido, amb)
         carpeta_tanda = self.carpeta / f"tanda_{n}"
         carpeta_tanda.mkdir(parents=True, exist_ok=True)
         figura_png = carpeta_tanda / "figura.png"  # la segunda referencia: la figura ya hecha
@@ -277,27 +299,51 @@ class Arnes:
         boceto_lugar = Image.open(self.carpeta / i.scene_sketch)
         tam = (self.arte.lienzo.ancho, self.arte.lienzo.alto)
         batch = Batch(n=n, seed=semilla, color=i.color, tone=tono)
-        opciones = list(self.arte.opciones(i.en_su_lugar))
-        # (clave, la composición que usa, su semilla, el pedido); la quinta repite la primera
-        fotos = [(c, c, semilla + k, pedido) for k, c in enumerate(opciones, start=1)]
-        fotos.append((niebla.clave, opciones[0], semilla + 1, pedido_niebla))
-        for k, (clave, base, semilla_foto, pedido_foto) in enumerate(fotos, start=1):
-            yield Etapa(JobStage.COMPONIENDO, k, len(fotos))
-            plantilla = None if i.en_su_lugar else self.arte.plantillas[base]
-            sb, visible = bocetos.storyboard(
-                boceto_fig, boceto_lugar, delante, plantilla, self.arte
-            )
-            sb_png = carpeta_tanda / f"{clave}_bocetos.png"
-            sb.save(sb_png)
-            foto = await self.comfy.correr(
-                "klein_bocetos",
-                {"prompt": pedido_foto, "semilla": semilla_foto},
-                {"storyboard": sb_png, "figura": figura_png},
-                carpeta_tanda / f"{clave}_foto.png",
-            )
+        opciones = list(self.arte.opciones(i.en_su_lugar))[: self.arte.de_su_dibujo]
+        lugar_png = carpeta_tanda / "lugar.png"
+        boceto_lugar.convert("RGB").resize(tam).save(lugar_png)
+        libres = self.arte.libres
+        # la mirada muy de cerca es la segunda toma de la escena
+        tomas = dict(zip(self.arte.tomas, escena.tomas[-1:], strict=False))
+        claves = [*opciones, *libres, *tomas]
+        for k, clave in enumerate(claves, start=1):
+            yield Etapa(JobStage.COMPONIENDO, k, len(claves))
+            visible = None
+            entradas = {"storyboard": figura_png, "figura": lugar_png}
+            pedido_foto = pedido
+            if clave in tomas:
+                pedido_foto = textos_.pedido_de_toma(txt, luz.pedido, amb, tomas[clave].pedido)
+            else:
+                base = opciones[0] if clave in libres else clave
+                plantilla = None if i.en_su_lugar else self.arte.plantillas[base]
+                sb, visible = bocetos.storyboard(
+                    boceto_fig, boceto_lugar, delante, plantilla, self.arte
+                )
+                fig_ref = figura_png
+                if clave in libres:
+                    libre, visible = libres[clave], None
+                    pedido_foto = textos_.pedido_de_libre(
+                        txt, luz.pedido, luz.fondo, amb, libre.encuadre
+                    )
+                    if libre.como == "cerca":
+                        cabeza = Image.open(carpeta_tanda / f"{base}_cabeza.png")
+                        sb = bocetos.acercar(sb, cabeza, libre.parte)
+                    else:
+                        sb = ImageOps.mirror(sb)
+                        fig_ref = carpeta_tanda / "figura_espejo.png"
+                        ImageOps.mirror(Image.open(figura_png)).save(fig_ref)
+                sb_png = carpeta_tanda / f"{clave}_bocetos.png"
+                sb.save(sb_png)
+                entradas = {"storyboard": sb_png, "figura": fig_ref}
+            foto = await self._foto(pedido_foto, semilla + k, entradas, carpeta_tanda, clave)
             Image.open(foto).convert("RGB").resize(tam).save(
                 carpeta_tanda / f"{clave}_sin_color.png"
             )
+            if visible is None:  # dónde quedó la figura, para el texto y la luz
+                m = await self.comfy.correr(
+                    "recortar", {}, {"imagen": foto}, carpeta_tanda / f"{clave}_mascara.png"
+                )
+                visible = Image.open(m).convert("L").resize(tam)
             visible.save(carpeta_tanda / f"{clave}_alfa.png")
             jpg = carpeta_tanda / f"{clave}.jpg"
             _colorear(carpeta_tanda, clave, i, tono, self.arte).save(
@@ -305,11 +351,73 @@ class Arnes:
             )
             batch.luz[clave] = im_.medir_luz(Image.open(jpg))
             batch.images.append(
-                ThumbnailImage(template=clave, file=str(jpg.relative_to(self.carpeta)))
+                ThumbnailImage(
+                    template=clave,
+                    file=str(jpg.relative_to(self.carpeta)),
+                    nombre=tomas[clave].nombre if clave in tomas else "",
+                )
             )
         await self.comfy.liberar()
         batch.seconds = round(time.monotonic() - t0, 1)
         yield batch
+
+    async def _foto(
+        self, pedido: str, semilla: int, entradas: dict[str, Path], tanda: Path, clave: str
+    ) -> Path:
+        """Una foto de Klein con una sola criatura (Spec-960 D12): si aparece una cabeza de más, se
+        repite con otra semilla; si ninguna sale bien, queda la que tenga menos."""
+        c = self.arte.cabezas
+        foto, cabeza = tanda / f"{clave}_foto.png", tanda / f"{clave}_cabeza.png"
+        prueba, su_cabeza = tanda / f"{clave}_prueba.png", tanda / f"{clave}_prueba_cabeza.png"
+        menos = None
+        for v in range(c.intentos):
+            await self.comfy.correr(
+                "klein_bocetos",
+                {"prompt": pedido, "semilla": semilla + v * 1000},
+                entradas,
+                prueba,
+            )
+            await self.comfy.correr(
+                "sam3_texto", {"texto": c.texto, "umbral": c.umbral}, {"boceto": prueba}, su_cabeza
+            )
+            hay = im_.manchas(Image.open(su_cabeza), c.minimo)
+            if menos is None or hay < menos:
+                menos = hay
+                prueba.replace(foto)
+                su_cabeza.replace(cabeza)
+            if hay <= 1:
+                break
+        for sobra in (prueba, su_cabeza):
+            sobra.unlink(missing_ok=True)
+        return foto
+
+    # ── para editar (Spec-960 D11) ───────────────────────────────────────────────
+    async def aclarar(self, thumb: Thumbnail, clave: str) -> AsyncIterator[Etapa]:
+        """La misma foto, iluminada pareja por el modelo, y la terminada con una parte encima."""
+        batch = thumb.last_batch
+        sin_color = self.carpeta / f"tanda_{batch.n}" / f"{clave}_sin_color.png" if batch else None
+        if sin_color is None or not sin_color.exists():
+            raise ValueError(message("miniatura.falta_la_foto"))
+        async for e in self.esperar_gpu():
+            yield e
+        yield Etapa(JobStage.ACLARANDO)
+        await self.comfy.correr(
+            "klein_bocetos",
+            {"prompt": texto("foto_clara"), "semilla": batch.seed},
+            {"storyboard": sin_color, "figura": sin_color},
+            sin_color.with_name(f"{clave}_luz.png"),
+        )
+        await self.comfy.liberar()
+        _mas_clara(sin_color.with_name(f"{clave}.jpg"), batch.color, self.arte)
+
+
+def _mas_clara(jpg: Path, color: str, arte: Arte) -> None:
+    """`<opción>_clara.jpg` desde la terminada y la iluminada, si ya se pidió (sin GPU)."""
+    luz = jpg.with_name(f"{jpg.stem}_luz.png")
+    if luz.exists():
+        im_.aclarar(Image.open(jpg), Image.open(luz), color, arte).save(
+            jpg.with_name(f"{jpg.stem}_clara.jpg"), quality=arte.lienzo.calidad_jpg
+        )
 
 
 def _colorear(tanda: Path, clave: str, i: ThumbnailInput, tono: str, arte: Arte) -> Image.Image:
@@ -336,6 +444,7 @@ def recolorear(thumb: Thumbnail, carpeta: Path, arte: Arte | None = None) -> Bat
         _colorear(base.parent, base.name, i, tono, a).save(
             carpeta / img.file, quality=a.lienzo.calidad_jpg
         )
+        _mas_clara(carpeta / img.file, i.color, a)
     batch.color, batch.tone = i.color, tono
     titulo.redibujar(thumb, carpeta, a)  # Spec-850: el texto vuelve encima
     return batch

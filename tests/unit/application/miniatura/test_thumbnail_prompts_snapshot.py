@@ -27,6 +27,8 @@ _TXT = ImageTexts(
     personaje="A very tall thin rabbit with long ears, glowing yellow eyes and claws.",
     accion="Peeking out from behind a tree trunk, gripping the bark.",
     lugar="Seen from ground level in a forest, with tall trunks and grass, more trees behind.",
+    cosas=["tree trunk", "grass"],
+    tapan=[1],
 )
 
 
@@ -44,7 +46,22 @@ def _prompts() -> dict:
             accion=_INPUT.figure_action,
             lugar=_INPUT.place_description,
         ),
-        **{f"foto_{k}": textos.pedido_de_foto(_TXT, luz.pedido) for k, luz in a.luces.items()},
+        "ia_escena": texto("ia_escena"),
+        "ia_escena_pedido": textos.pedido_de_escena(_INPUT, "La luna.", "Un conejo ronda la casa."),
+        **{
+            f"foto_{k}": textos.pedido_de_foto(_TXT, luz.pedido, "A still cold night.")
+            for k, luz in a.luces.items()
+        },
+        **{
+            f"libre_{k}": textos.pedido_de_libre(
+                _TXT, luz.pedido, luz.fondo, "A still cold night.", a.libres["libre_1"].encuadre
+            )
+            for k, luz in a.luces.items()
+        },
+        "toma": textos.pedido_de_toma(
+            _TXT, a.luces["luna"].pedido, "A still cold night.", "Seen from the floor."
+        ),
+        "clara": texto("foto_clara"),
         "personaje": prompt("personaje", _TXT.personaje),
         "fotografiar_personaje": prompt("fotografiar_personaje", _TXT.personaje),
     }
@@ -63,6 +80,8 @@ def test_la_ia_recibe_sus_tres_textos():
         assert t in p["ia_pedido"]
     for t in (_INPUT.figure_description, _INPUT.figure_action, "1: tree trunk"):
         assert t in p["ia_elegir_tapa"]  # elige con «Cómo es» y «Qué está haciendo»
+    for t in (_INPUT.figure_action, "La luna.", "Un conejo ronda la casa."):
+        assert t in p["ia_escena_pedido"]
     for seccion in ("bocetos", "personaje:", "accion:", "positivo"):
         assert seccion in p["ia_sistema"], seccion
 
@@ -75,3 +94,17 @@ def test_la_foto_no_trae_niebla_ni_huecos_y_cada_luz_es_otra():
         assert "{" not in f
         assert not re.search(r"\b(fog|mist|haze)\b", f, re.I)
         assert _TXT.lugar in f and _TXT.accion in f and _TXT.personaje in f
+
+
+def test_lo_que_cargo_la_autora_llega_a_todas_las_fotos():
+    """Spec-960 D14: qué hace, cómo es, qué la tapa y la luz que eligió, en su dibujo y en las
+    libres; sin nada que la tape, la sección no va."""
+    p = _prompts()
+    for k, luz in arte().luces.items():
+        for f in (p[f"foto_{k}"], p[f"libre_{k}"]):
+            for t in (_TXT.accion, _TXT.personaje, _TXT.lugar, luz.pedido, "tree trunk drawn in"):
+                assert t in f, (k, t)
+            assert "{" not in f
+    assert "grass drawn" not in p["foto_luna"]
+    libre = textos.que_la_tapa(_TXT.model_copy(update={"tapan": []}))
+    assert libre == ""

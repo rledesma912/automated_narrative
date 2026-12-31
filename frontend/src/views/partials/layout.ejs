@@ -51,7 +51,8 @@
 
   <%- include('sidebar', { activePage }) %>
 
-  <main class="flex-1 overflow-y-auto p-12 pb-24">
+  <%/* `relative`: lo posicionado adentro (campos sr-only) se queda en el panel (Spec-950). */%>
+  <main class="relative flex-1 overflow-y-auto p-12 pb-24">
     <%- include('generation_banner') %>
     <%- body %>
   </main>

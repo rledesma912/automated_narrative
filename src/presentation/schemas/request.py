@@ -42,6 +42,8 @@ class JobCreateRequest(BaseModel):
     cual: str | None = None
     paso: str | None = None
     tramo: int | None = None
+    # Spec-960: `thumbnail_light` → de qué opción de la última tanda.
+    opcion: str | None = None
 
 
 class ActTextUpdateRequest(BaseModel):
