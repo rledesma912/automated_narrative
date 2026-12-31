@@ -45,6 +45,10 @@ class JobCreateRequest(BaseModel):
 
 
 class ActTextUpdateRequest(BaseModel):
-    """Spec-610 T1.2: el texto corregido de un acto del relato."""
+    """Spec-610 T1.2: el texto corregido de un acto del relato.
+
+    `base` (Spec-930) es lo que había en ese acto según la página: si no es lo guardado, no se
+    pisa. Falta solo en una pestaña abierta con el código de antes."""
 
     text: str
+    base: str | None = None

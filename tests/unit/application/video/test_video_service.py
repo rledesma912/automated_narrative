@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 
+from src.application.services import narrative_acts
 from src.application.services.video.service import VideoScriptError, VideoScriptService
 from src.domain.interfaces import LLMResponse
 from src.domain.models import GeneratedNarrative, Story
@@ -72,13 +73,35 @@ async def test_reintenta_una_vez_con_los_problemas():
     assert script.bloques
 
 
-async def test_si_falla_dos_veces_el_mensaje_es_claro():
+async def test_si_falla_siempre_el_mensaje_es_claro():
     story = _story()
     llm = _ScriptedLLM(mock_structured("guion", {}, ""))
 
     with pytest.raises(VideoScriptError, match="La IA no pudo escribir lo que va en el video"):
         await VideoScriptService(llm).generate(story, _narrative(story))
+    assert len(llm.prompts) == 3
+
+
+async def test_a_la_segunda_se_acomoda_sin_la_ia():
+    """Spec-930: un hueco en los rangos dejaba a la persona sin nada."""
+    story = _story()
+    mal = mock_structured("guion", {}, VideoScriptService(MockLLMAdapter()).prompts.build(
+        story, narrative_acts.split(CONTENT), [])[1])  # fmt: skip
+    mal["momentos"][0]["hasta"] = 9
+    del mal["bloques"][1]
+    llm = _ScriptedLLM(mal)
+    script = await VideoScriptService(llm).generate(story, _narrative(story))
     assert len(llm.prompts) == 2
+    acto_1 = [(b.desde, b.hasta) for b in script.bloques if b.acto == 1]
+    assert acto_1 == [(1, 2), (3, 3)]
+
+
+async def test_con_los_parrafos_pegados_sale_igual():
+    """Spec-930: «La conejita» traía un salto simple entre párrafos."""
+    story = _story()
+    pegado = CONTENT.replace(".\n\nPárrafo", ".\nPárrafo")
+    script = await VideoScriptService(MockLLMAdapter()).generate(story, _narrative(story, pegado))
+    assert script.parrafos_por_acto == {n: 3 for n in range(1, 6)}
 
 
 async def test_un_relato_sin_actos():

@@ -79,7 +79,7 @@ const tarda = locals.estimateLabels ? (locals.estimateLabels.video_script || '')
   <details class="border-t border-forge-border pt-4" data-mas-opciones>
     <summary class="cursor-pointer text-forge-muted hover:text-forge-accent w-fit">Más opciones</summary>
     <div class="flex flex-wrap gap-3 pt-4">
-      <a href="<%= base %>/corregir" class="btn-forge-outline-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Corregir el relato</a>
+      <a href="<%= base %>/corregir" hx-boost="false" class="btn-forge-outline-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Corregir el relato</a>
       <a href="/api/v1/generated-narratives/<%= relato.id %>/video-script/calabaza.txt" hx-boost="false" download class="btn-forge-outline-sm" data-bajar-txt><i data-lucide="download" class="w-4 h-4"></i> Bajar lo que dice la Calabaza (.txt)</a>
       <button <%- apagada ? 'data-ia-apagada disabled' : '' %> type="button" class="btn-forge-outline-sm disabled:opacity-40 disabled:cursor-not-allowed" data-rearmar data-detalle="<%= detalle %>"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Volver a empezar</button>
     </div>

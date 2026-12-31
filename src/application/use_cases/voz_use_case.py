@@ -2,6 +2,7 @@
 
 import logging
 
+from src.application.services import narrative_acts
 from src.application.services.debug_collector import DebugCollector, NullDebugCollector
 from src.application.services.narrator_retry_generator import NarratorRetryGenerator
 from src.config import settings
@@ -40,6 +41,7 @@ class VozUseCase:
         # Spec-740 A5: los filtros van por el modelo que respondió (con una cadena, el
         # configurado no dice nada).
         clean_text = self.normalizer.normalize(response.text, model_name=response.model or model)
+        clean_text = narrative_acts.normalize(clean_text)  # Spec-930: párrafos separados
         macro_beat.system_prompt = system_prompt
         macro_beat.user_prompt = prompt
         macro_beat.generated_act = clean_text

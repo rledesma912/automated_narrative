@@ -72,6 +72,8 @@ api:
   falta_de_que_trata: "Falta contar de qué trata la historia (Dirección)"
   acto_sin_narrar: "El acto {acto} no está narrado"
   # Spec-610: corregir el relato en la web.
+  acto_cambio: "este acto cambió desde que abriste la página. Copiá lo que escribiste y recargá"
+  acto_sin_base: "la página es de antes de una actualización. Copiá lo que escribiste y recargá"
   acto_vacio: "El acto no puede quedar vacío: escribí algo o regenerá el acto"
   relato_sin_acto: "Este relato no tiene el acto {acto}"
   acto_sin_narrar_aun: "Acto {acto} no encontrado o no narrado aún"
@@ -125,7 +127,7 @@ repeticion:
 llm:
   # Spec-600 D3: la IA que escribe el relato no atiende (por causa). El trabajo falla con
   # este texto; no se reintenta ni se cae al modelo local.
-  credito: "La IA que escribe el relato se quedó sin crédito. Avisá a quien administra el sitio y probá de nuevo cuando lo cargue."
+  credito: "La IA que escribe el relato se quedó sin crédito. También puede ser el tope de gasto de la cuenta. Avisá a quien administra el sitio y probá de nuevo cuando lo resuelva."
   clave: "La IA que escribe el relato no acepta la clave (venció o no es válida). Avisá a quien administra el sitio."
   saturada: "La IA que escribe el relato está saturada. Probá de nuevo en unos minutos."
   sin_conexion: "No se pudo hablar con la IA que escribe el relato (sin conexión). Revisá internet y probá de nuevo."
