@@ -12,6 +12,15 @@ def mock_structured(role: str | None, schema: dict, prompt: str = "") -> dict:
         return {"cosas": ["tree trunk", "grass"]}  # Spec-890: las cosas del boceto del lugar
     if role == "miniatura" and "tapan" in schema.get("properties", {}):
         return {"tapan": [1]}  # Spec-890: el tronco tapa a la figura
+    if role == "guion" and "frases" in schema.get("properties", {}):
+        # Spec-910: el primer movimiento libre que puede llevar cada frase, en su última palabra.
+        usados: set[str] = set()
+        frases = []
+        for n, frase, pueden in re.findall(r"^(\d+)\. «(.*)» — puede llevar: (.*)$", prompt, re.M):
+            libres = [m for m in pueden.split(", ") if m not in usados] or pueden.split(", ")
+            usados.add(libres[0])
+            frases.append({"frase": int(n), "movimiento": libres[0], "palabra": frase.split()[-1]})
+        return {"frases": frases}
     if role == "consultor" and "forma" in schema.get("properties", {}):
         # Spec-670: sugerir la forma (la primera que no es la de siempre).
         formas = schema["properties"]["forma"].get("enum", [])
@@ -122,8 +131,10 @@ def _video_script(prompt: str) -> dict:
         "narra": "hombre",
         "bloques": bloques,
         "momentos": momentos,
-        "intro": " ".join(["Bienvenidos otra vez a mi cripta, pónganse cómodos."] * 8),
-        "outro": " ".join(["Conozco a algunos de ustedes y no me quedaría ahí."] * 11)
+        "intro": " ".join(["Bienvenidos otra vez a mi cripta, pónganse cómodos."] * 4),
+        "outro_publico": " ".join(["Conozco a algunos de ustedes y no me quedaría ahí."] * 5)
+        + " Buenas noches.",
+        "outro_consejo": " ".join(["Un consejo: si golpean la puerta, no abran nunca."] * 5)
         + " Buenas noches.",
     }
 

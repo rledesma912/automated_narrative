@@ -13,11 +13,11 @@ for (const viewport of [
     await page.goto("/");
     await page.evaluate(() => localStorage.removeItem("forge:sidebar"));
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Contemos una historia de miedo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "¿Qué vas a hacer hoy?" })).toBeVisible();
     const main = page.locator("main");
     const { scroll, client } = await main.evaluate((m) => ({ scroll: m.scrollHeight, client: m.clientHeight }));
     expect(scroll).toBeLessThanOrEqual(client);
-    await expect(page.getByRole("link", { name: /Contar una historia nueva/ })).toBeInViewport();
+    await expect(page.getByRole("link", { name: "Ir a Videos" })).toBeInViewport();
   });
 }
 

@@ -1,0 +1,15 @@
+# Spec-910 (P2, aprobada 2026-12-30): `ltx_boca` + la LoRA Union Control, que copia una guía de
+# profundidad (el muñeco 3D). Una sola pasada al tamaño final: con dos, la segunda deshacía la guía.
+# La primera pasada se aferra del todo a la imagen (nodo 16 en 1,0).
+params:
+  imagen:   { node: "13", input: image }
+  audio:    { node: "8",  input: audio }
+  guia:     { node: "42", input: file }      # el video de profundidad: 8k + 1 cuadros, 832 × 448
+  segundos: { node: "9",  input: duration }
+  prompt:   { node: "4",  input: text }
+  ancho_1:  { node: "15", input: width }
+  alto_1:   { node: "15", input: height }
+  cuadros:  { node: "15", input: length }    # 8k + 1, a 24 cuadros por segundo
+  semilla:  { node: "21", input: noise_seed }
+  prefijo:  { node: "38", input: filename_prefix }
+  escala_audio: { node: "39", input: audio_timestep_scale }

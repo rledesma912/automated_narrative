@@ -1,0 +1,87 @@
+<%
+/*
+ * Spec-900 §3.3: la historia, qué querés hacer. Las piezas de la Calabaza con su estado, lo demás
+ * del video debajo y «Más opciones». El único botón lleno es el de la pieza que sigue.
+ * Entrada: story, relato, script, lectura, calabaza, base, versionNueva, situacion.
+ */
+const apagada = story.ia_disponible === false;
+const hace = situacion.haciendo(calabaza.trabajo);
+const sigue = hace ? null : situacion.siguiente({ intro: calabaza.intro.situacion, outro: calabaza.outro.situacion });
+const palabras = (t) => (String(t || '').trim().match(/\S+/g) || []).length;
+const dura = (cual) => {
+  const s = calabaza[cual].voz_segundos;
+  if (s) return `Dura ${Math.round(s)} segundos.`;
+  const n = Math.round(palabras(script.calabaza[cual]) / lectura.palabras_por_minuto * 60);
+  return n ? `Unos ${n} segundos.` : '';
+};
+const BOTON = {
+  sin_texto: (c) => `Escribir el ${c}`, sin_empezar: (c) => `Hacer el ${c}`, faltan_tomas: () => 'Seguir con las tomas',
+  falta_elegir: () => 'Elegir las tomas', para_armar: () => 'Armar el video', cambio: (c) => `Seguir con el ${c}`, listo: () => 'Abrir',
+};
+const piezas = [
+  { id: 'intro', titulo: 'El intro de la Calabaza', texto: 'Presenta la historia.' },
+  { id: 'outro', titulo: 'El outro de la Calabaza', texto: 'La despedida.' },
+];
+const detalle = include('_rearmar_detalle', { estimateLabels: locals.estimateLabels }).trim();
+const tarda = locals.estimateLabels ? (locals.estimateLabels.video_script || '') : '';
+%>
+<div class="max-w-4xl mx-auto flex flex-col gap-8" data-video data-pagina="historia"
+     data-story-id="<%= story.id %>" data-narrative-id="<%= relato.id %>"
+     <% if (!apagada) { %>data-rearmar-detalle="<%= detalle %>"<% } %>>
+  <%- include('../partials/ia_apagada', { x: Object.assign({}, story, { story_id: story.id }) }) %>
+  <div class="flex flex-col gap-2">
+    <a href="/video" class="text-sm text-forge-muted hover:text-forge-accent flex items-center gap-2 w-fit" data-volver>
+      <i data-lucide="arrow-left" class="w-4 h-4"></i> Videos
+    </a>
+    <h2 class="heading-forge-lg"><%= story.title || 'Sin título' %></h2>
+    <p class="text-forge-muted">¿Qué querés hacer?</p>
+  </div>
+
+  <div class="flex flex-col gap-3 empty:hidden" data-avisos-paquete></div>
+  <% if (versionNueva) { %>
+    <p class="nota-forge nota-forge--info" data-version-nueva>
+      <i data-lucide="info" class="nota-forge__icono"></i>
+      <span>Hay una versión más nueva del relato. Este video es de la anterior.
+        <% if (!apagada) { %><button type="button" class="nota-forge__accion" data-armar-guion="<%= versionNueva %>" data-story-id="<%= story.id %>"
+          data-detalle="La IA lee el relato y escribe lo que dice la Calabaza y lo que va en pantalla. Este video queda como está.<%= tarda ? ` Tarda ${tarda}.` : '' %>">Empezar con la nueva</button><% } %></span>
+    </p>
+    <p class="hidden nota-forge nota-forge--error" role="alert" data-guion-error="<%= versionNueva %>"></p>
+  <% } %>
+
+  <%/* Se recarga sola cuando termina lo que se está haciendo (generation-guard.js). */%>
+  <div id="video-piezas" data-jobs-live class="grid sm:grid-cols-2 gap-4">
+    <% piezas.forEach(p => { const s = calabaza[p.id].situacion; const c = situacion.chip(s); const suyo = hace && calabaza.trabajo.cual === p.id; %>
+      <section class="bg-forge-surface border border-forge-border p-6 flex flex-col gap-3" data-pieza="<%= p.id %>" data-clave="<%= s.clave %>">
+        <h3 class="font-serif text-xl"><%= p.titulo %></h3>
+        <p class="text-forge-muted flex-1"><%= p.texto %> <%= dura(p.id) %></p>
+        <span class="chip-forge chip-forge--<%= suyo ? 'info' : c.variante %> self-start"><%= suyo ? hace : c.texto %></span>
+        <a href="<%= base %>/video/<%= p.id %>" class="<%= sigue === p.id ? 'btn-forge-sm' : 'btn-forge-outline-sm' %> self-start"><%= suyo ? 'Ver cómo va' : BOTON[s.clave](p.id) %></a>
+      </section>
+    <% }) %>
+  </div>
+
+  <section class="flex flex-col gap-3">
+    <h3 class="font-serif text-xl">También tenés</h3>
+    <ul class="bg-forge-surface border border-forge-border divide-y divide-forge-border">
+      <% [['imagenes', 'Las imágenes del video', `Qué va en pantalla, en ${script.momentos.length} momentos, con los textos para pedir cada una.`],
+          ['lectura', 'El texto para leer', 'Para quien graba la voz: con las pausas marcadas y en PDF.']].forEach(([id, titulo, texto]) => { %>
+        <li class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <span class="flex flex-col gap-0.5 min-w-0">
+            <a href="<%= base %>/video/<%= id %>" class="font-medium hover:text-forge-accent"><%= titulo %></a>
+            <span class="text-sm text-forge-muted"><%= texto %></span>
+          </span>
+          <a href="<%= base %>/video/<%= id %>" class="btn-forge-outline-sm shrink-0" aria-label="Abrir: <%= titulo %>" data-abrir="<%= id %>">Abrir</a>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <details class="border-t border-forge-border pt-4" data-mas-opciones>
+    <summary class="cursor-pointer text-forge-muted hover:text-forge-accent w-fit">Más opciones</summary>
+    <div class="flex flex-wrap gap-3 pt-4">
+      <a href="<%= base %>/corregir" class="btn-forge-outline-sm"><i data-lucide="pencil" class="w-4 h-4"></i> Corregir el relato</a>
+      <a href="/api/v1/generated-narratives/<%= relato.id %>/video-script/calabaza.txt" hx-boost="false" download class="btn-forge-outline-sm" data-bajar-txt><i data-lucide="download" class="w-4 h-4"></i> Bajar lo que dice la Calabaza (.txt)</a>
+      <button <%- apagada ? 'data-ia-apagada disabled' : '' %> type="button" class="btn-forge-outline-sm disabled:opacity-40 disabled:cursor-not-allowed" data-rearmar data-detalle="<%= detalle %>"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Volver a empezar</button>
+    </div>
+  </details>
+<%- include('_abajo', { scripts: [] }) %>

@@ -6,6 +6,7 @@
 **Rama:** `feat/spec-830-calabaza-presenta` (desde `development`)
 **Usa:** Spec-610 (el paquete: el texto del intro y el outro, **sin cambios**), Spec-810 (lo aprendido de LTX-2.3), Spec-800 (el cuerpo de la Calabaza), Spec-790 (`ComfyClient`, la espera de GPU, D15), Spec-795 (el tablero), Spec-460 (jobs), `audiogen` (la voz `calabaza`, SDD 170).
 **Aparte:** los reels de los relatos (otro apartado, seguramente sin la Calabaza).
+**Cambiada por:** Spec-900 (2026-12-30): §5: el intro y el outro se hacen en cuatro pasos, cada uno en su página.
 
 ---
 

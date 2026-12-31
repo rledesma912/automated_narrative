@@ -1,44 +1,35 @@
 <%/*
-  Spec-580 D7: bienvenida corta, en el tono del sitio, que entra entera en la
-  pantalla (sin scroll a 1366×768 con el menú abierto).
+  Spec-900 §3.1: el inicio es una elección. Tres puertas del mismo peso: escribir, el video y
+  la miniatura. Entra entero en la pantalla (sin scroll a 1366×768 con el menú abierto, D7).
 */%>
 <%
-  const pasos = [
-    { icon: 'lightbulb',     titulo: 'Tu idea',    texto: 'Contá de qué trata en dos o tres frases, como se lo contarías a alguien.' },
-    { icon: 'message-circle', titulo: 'Preguntas', texto: 'La IA te pregunta lo que le falta para que dé miedo de verdad.' },
-    { icon: 'list-ordered',  titulo: 'Los actos',  texto: 'Mirás la historia acto por acto y cambiás lo que quieras.' },
-    { icon: 'feather',       titulo: 'El relato',  texto: 'La IA lo escribe acto por acto. Lo podés leer, copiar o descargar.' },
+  const puertas = [
+    { icon: 'pen-line',     titulo: 'Escribir una historia', boton: 'Empezar',         href: '/nuevo',
+      texto: 'Vos traés la idea y la IA te ayuda: te pregunta lo que falta, arma los actos y escribe el relato.' },
+    { icon: 'clapperboard', titulo: 'Hacer el video',        boton: 'Ir a Videos',     href: '/video',
+      texto: 'El intro y el outro de la Calabaza, y las imágenes que van en pantalla.' },
+    { icon: 'image',        titulo: 'Hacer la miniatura',    boton: 'Ir a Miniaturas', href: '/miniaturas',
+      texto: 'La imagen de tapa del video, a partir de tus bocetos.' },
   ];
 %>
 <div class="max-w-4xl mx-auto py-6" data-inicio>
   <header class="mb-8">
-    <h1 class="font-serif text-3xl text-forge-accent mb-2">Contemos una historia de miedo</h1>
-    <p class="text-forge-muted max-w-2xl">Vos traés la idea y la IA te ayuda a armarla. No hace falta saber de escritura: te va guiando paso a paso.</p>
+    <h1 class="font-serif text-3xl text-forge-accent mb-2">¿Qué vas a hacer hoy?</h1>
+    <p class="text-forge-muted">Elegí por dónde empezar. Todo se guarda solo.</p>
   </header>
 
-  <ol class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-    <% pasos.forEach((p, i) => { %>
-      <li class="bg-forge-surface border border-forge-border p-5">
-        <p class="flex items-center gap-2 mb-2">
-          <span class="w-7 h-7 rounded-full bg-forge-accent text-forge-on-accent text-sm flex items-center justify-center shrink-0"><%= i + 1 %></span>
-          <span class="font-serif text-lg"><%= p.titulo %></span>
-        </p>
-        <p class="text-sm text-forge-muted"><%= p.texto %></p>
+  <ul class="grid sm:grid-cols-3 gap-4 mb-8">
+    <% puertas.forEach(p => { %>
+      <li class="bg-forge-surface border border-forge-border p-6 flex flex-col gap-3" data-puerta="<%= p.href %>">
+        <i data-lucide="<%= p.icon %>" class="w-8 h-8 text-forge-accent"></i>
+        <h2 class="font-serif text-xl"><%= p.titulo %></h2>
+        <p class="text-sm text-forge-muted flex-1"><%= p.texto %></p>
+        <a href="<%= p.href %>" class="btn-forge-sm"><%= p.boton %></a>
       </li>
     <% }) %>
-  </ol>
+  </ul>
 
-  <p class="nota-forge nota-forge--info mb-8 max-w-2xl">
-    <i data-lucide="lightbulb" class="nota-forge__icono"></i>
-    <span>Un consejo: contá cosas que pasan («suena el timbre de una habitación cerrada») más que lo que se siente («tiene mucho miedo»). El miedo sale solo.</span>
-  </p>
-
-  <div class="flex flex-wrap items-center gap-4">
-    <a href="/nuevo" class="btn-forge-sm">
-      <i data-lucide="pen-line" class="w-4 h-4"></i> Contar una historia nueva
-    </a>
-    <a href="/galeria" class="btn-forge-outline-sm">
-      <i data-lucide="library" class="w-4 h-4"></i> Ver mis historias
-    </a>
-  </div>
+  <a href="/galeria" class="text-forge-accent hover:underline underline-offset-4 inline-flex items-center gap-2">
+    <i data-lucide="library" class="w-4 h-4"></i> Seguir con una historia que ya empecé
+  </a>
 </div>

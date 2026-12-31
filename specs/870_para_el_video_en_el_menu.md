@@ -6,6 +6,7 @@
 **Rama:** `feat/spec-870-para-el-video-en-el-menu` (desde `development`, 2026-12-05)
 **Usa:** Spec-610 (el paquete para el video: guion, la calabaza, mapa; job `video_script`; estados `al_dia` / `cambio_el_texto` / `cambiaron_parrafos`), Spec-790 (la sección «Miniaturas», el modelo a copiar), Spec-740 / 750 (largo con la IA apagada), Spec-660 (confirmar donde se toca el botón).
 **Cambia:** Spec-830 §5 («Sin pasos ni pantallas nuevas»): el intro y el outro siguen viviendo en «Para el video» → «La calabaza», pero se llega también desde esta entrada del menú.
+**Cambiada por:** Spec-900 (2026-12-30): el menú dice «Videos» y la lista son filas en dos grupos.
 
 ---
 

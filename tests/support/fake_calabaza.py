@@ -36,6 +36,7 @@ class FakeAudiogen:
     def __init__(self, caida: bool = False):
         self.pedidos: list[str] = []
         self.caida = caida
+        self.por_archivo: dict[str, str] = {}
 
     async def decir(self, texto: str, voz: str, motor: str, destino: Path) -> Path:
         from src.infrastructure.adapters.audiogen.client import AudiogenError
@@ -43,11 +44,56 @@ class FakeAudiogen:
         if self.caida:
             raise AudiogenError("La compu de la voz no está lista. Avisale a tu papá.")
         self.pedidos.append(texto)
+        self.por_archivo[destino.name] = texto
         seg = 0.4 * len(texto.split())
         if len(texto.split()) > 15:
             _wav(destino, [(seg / 2, True), (0.4, False), (seg / 2, True)])
         else:
             _wav(destino, [(seg, True)])
+        return destino
+
+
+class FakeWhisper:
+    """Las palabras de la oración, una cada 0,4 s, como las «dice» FakeAudiogen."""
+
+    def __init__(self, audiogen: FakeAudiogen, caido: bool = False):
+        self.audiogen = audiogen
+        self.caido = caido
+        self.pedidos = 0
+
+    async def palabras(self, audio: Path) -> list[tuple[str, float, float]]:
+        from src.infrastructure.adapters.whisper.client import WhisperError
+        from src.messages import message
+
+        if self.caido:
+            raise WhisperError(message("calabaza.sin_whisper"))
+        self.pedidos += 1
+        texto = self.audiogen.por_archivo[audio.name]
+        return [
+            (p, round(0.4 * i, 2), round(0.4 * i + 0.4, 2)) for i, p in enumerate(texto.split())
+        ]
+
+    async def soltar(self) -> None:
+        pass
+
+
+class FakeMuneco:
+    """Un muñeco de mentira: anota la hojita y devuelve un archivo cualquiera."""
+
+    def __init__(self, caido: bool = False):
+        self.caido = caido
+        self.hojitas: list[dict] = []
+
+    async def guia(self, hojita: dict, voz: Path, cuadros: int, destino: Path) -> Path:
+        from src.infrastructure.adapters.muneco.client import MunecoError
+        from src.messages import message
+
+        if self.caido:
+            raise MunecoError(message("calabaza.sin_muneco"))
+        assert voz.exists() and (cuadros - 1) % 8 == 0
+        self.hojitas.append(hojita)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(b"guia")
         return destino
 
 

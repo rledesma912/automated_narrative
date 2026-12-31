@@ -65,6 +65,8 @@ class JobStage(str, Enum):
     COMPONIENDO = "componiendo"
     # Spec-830: el video de la Calabaza.
     CALABAZA_VOZ = "calabaza_voz"
+    CALABAZA_MOVIMIENTOS = "calabaza_movimientos"
+    CALABAZA_GUIA = "calabaza_guia"
     CALABAZA_TOMAS = "calabaza_tomas"
     CALABAZA_ARMANDO = "calabaza_armando"
 

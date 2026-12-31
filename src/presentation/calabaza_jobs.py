@@ -16,10 +16,13 @@ from src.domain.models import Story
 from src.domain.streaming import StreamEvent, StreamEventType
 from src.infrastructure.adapters.audiogen.client import AudiogenClient, AudiogenPort
 from src.infrastructure.adapters.comfy.client import ComfyClient
+from src.infrastructure.adapters.muneco.client import MunecoClient, MunecoPort
+from src.infrastructure.adapters.whisper.client import WhisperClient, WhisperPort
 from src.infrastructure.database.repositories import (
     SQLGeneratedNarrativeRepository,
     SQLVideoScriptRepository,
 )
+from src.infrastructure.factories import LLMFactory
 from src.messages import message
 from src.presentation.runtime import job_manager
 
@@ -32,6 +35,16 @@ def comfy_client():
 def audiogen_client() -> AudiogenPort:
     """Punto único para reemplazar audiogen en los tests."""
     return AudiogenClient()
+
+
+def muneco_client() -> MunecoPort:
+    """Punto único para reemplazar el muñeco en los tests."""
+    return MunecoClient()
+
+
+def whisper_client() -> WhisperPort:
+    """Punto único para reemplazar Whisper en los tests."""
+    return WhisperClient()
 
 
 async def texto_y_titulo(narrative_id: UUID, cual: str) -> tuple[str, str]:
@@ -48,7 +61,13 @@ def calabaza_runner(
     def _run():
         async def _gen():
             texto, titulo = await texto_y_titulo(narrative_id, cual)
-            servicio = VideoCalabaza(comfy_client(), audiogen_client())
+            servicio = VideoCalabaza(
+                comfy_client(),
+                audiogen_client(),
+                muneco=muneco_client(),
+                whisper=whisper_client(),
+                llm=LLMFactory.get_provider(),
+            )
             async for p in servicio.correr(
                 str(narrative_id), cual, paso, texto, titulo, slug(titulo), tramo
             ):

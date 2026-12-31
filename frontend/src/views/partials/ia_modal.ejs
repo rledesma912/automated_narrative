@@ -1,6 +1,6 @@
 <%/*
   Spec-610: modal que bloquea la página mientras la IA trabaja en un comando de esta
-  página (armar el guion para el video). Mismo diseño que el del asistente
+  página (empezar el video, las tomas de la Calabaza, las miniaturas). Mismo diseño que el del asistente
   (asistente/_analizando.ejs). Lo maneja public/js/ia-modal.js.
 */%>
 <div id="ia-modal" class="hidden fixed inset-0 z-[200] flex items-center justify-center bg-forge-overlay"
@@ -14,6 +14,7 @@
     <p class="text-xs text-forge-muted mb-8" data-ia-modal-nota>Podés cerrar la pestaña: la IA sigue trabajando y cuando vuelvas vas a ver el resultado.</p>
     <p class="hidden text-sm text-forge-error mb-6" data-ia-modal-error role="alert"></p>
     <div class="flex flex-col items-center gap-3">
+      <a href="/video" hx-boost="false" class="hidden btn-forge-sm" data-ia-modal-salir></a>
       <button type="button" class="btn-forge-outline-sm" data-ia-modal-cancelar>Cancelar</button>
       <button type="button" class="hidden btn-forge-sm" data-ia-modal-cerrar>Cerrar</button>
     </div>

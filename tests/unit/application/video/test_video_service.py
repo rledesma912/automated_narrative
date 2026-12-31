@@ -76,7 +76,7 @@ async def test_si_falla_dos_veces_el_mensaje_es_claro():
     story = _story()
     llm = _ScriptedLLM(mock_structured("guion", {}, ""))
 
-    with pytest.raises(VideoScriptError, match="La IA no pudo armar un guion que cumpla todo"):
+    with pytest.raises(VideoScriptError, match="La IA no pudo escribir lo que va en el video"):
         await VideoScriptService(llm).generate(story, _narrative(story))
     assert len(llm.prompts) == 2
 

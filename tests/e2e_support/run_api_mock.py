@@ -25,6 +25,7 @@ from pathlib import Path
 import uvicorn
 
 db_path = Path(os.environ["E2E_DB"])
+db_path.parent.mkdir(parents=True, exist_ok=True)
 delay = float(os.environ.get("E2E_LLM_DELAY", "0.15"))
 port = int(os.environ.get("E2E_API_PORT", "8021"))
 
@@ -87,6 +88,46 @@ from src.infrastructure.adapters.registro_llm import RegistroLLM  # noqa: E402
 
 # Spec-740 B: con el registro, como la factory real («Lo escribió …» en «El relato»).
 LLMFactory.get_provider = staticmethod(lambda *_a, **_k: RegistroLLM(SlowMockLLM()))
+
+# Spec-900 C4: el intro y el outro de punta a punta sin GPU ni voz: audiogen, ComfyUI y la
+# biblioteca de mentira de los tests, en una carpeta descartable, y el armado chico.
+from src.application.services.calabaza import config as cal_config  # noqa: E402
+from src.application.services.calabaza import servicio as cal_servicio  # noqa: E402
+from src.presentation import calabaza_jobs  # noqa: E402
+from src.presentation.routers import calabaza_router as cal_router  # noqa: E402, F401
+from tests.support.fake_calabaza import (  # noqa: E402
+    FakeAudiogen,
+    FakeMuneco,
+    FakeWhisper,
+    biblioteca,
+)  # noqa: E402
+from tests.support.fake_comfy import FakeComfy  # noqa: E402
+
+_calabaza = db_path.parent / "narrativeforge-e2e-calabaza"
+shutil.rmtree(_calabaza, ignore_errors=True)
+settings.calabaza_dir = str(_calabaza / "videos")
+settings.banco_dir = str(biblioteca(_calabaza / "banco"))
+_cal = cal_config.config().model_copy(deep=True)
+_cal.armado.ancho, _cal.armado.alto = 320, 180
+for _modulo in (cal_servicio, sys.modules["src.presentation.routers.calabaza_router"]):
+    _modulo.config = lambda: _cal
+
+
+class ComfyConDemora(FakeComfy):
+    """Medio segundo por toma: el modal se llega a ver y a tocar."""
+
+    async def correr_video(self, *args, **kwargs):
+        await asyncio.sleep(0.5)
+        return await super().correr_video(*args, **kwargs)
+
+
+_comfy, _audiogen = ComfyConDemora(), FakeAudiogen()
+calabaza_jobs.comfy_client = lambda: _comfy
+calabaza_jobs.audiogen_client = lambda: _audiogen
+# Spec-910: el muñeco y Whisper, también de mentira.
+_muneco, _whisper = FakeMuneco(), FakeWhisper(_audiogen)
+calabaza_jobs.muneco_client = lambda: _muneco
+calabaza_jobs.whisper_client = lambda: _whisper
 
 if __name__ == "__main__":
     uvicorn.run("src.main:app", host="127.0.0.1", port=port, log_level="warning")

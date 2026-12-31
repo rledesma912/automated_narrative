@@ -21,6 +21,12 @@ from src.domain.video import Mark, PresenterLines, ReadingBlock, VideoScript, Vi
 # palabras a ojo, y una intro de 85 palabras en vez de 80 no justifica rearmar todo.
 MARGEN_LARGO = 0.25
 
+
+def tope(hasta: int) -> int:
+    """Desde cuántas palabras se considera largo (también lo avisa «Lo que dice», Spec-920)."""
+    return int(hasta * (1 + MARGEN_LARGO))
+
+
 _NEGATED = re.compile(r"\b(?:no|without)\s+\w+", re.I)
 
 
@@ -137,14 +143,21 @@ class VideoScriptBuilder:
         f = self.templates.fragment
         p = self.config.presentador
         problems = []
-        for part, text, rango in (
-            ("largo_intro", paquete.intro, p.intro.palabras),
-            ("largo_outro", paquete.outro, p.outro.palabras),
+        for part, campo, rango in (
+            ("largo_intro", "intro", p.intro.palabras),
+            ("largo_outro", "outro_publico", p.outro.palabras),
+            ("largo_outro", "outro_consejo", p.outro.palabras),
         ):
-            n = len(text.split())
-            if not rango.desde * (1 - MARGEN_LARGO) <= n <= rango.hasta * (1 + MARGEN_LARGO):
+            n = len(getattr(paquete, campo).split())
+            if not rango.desde * (1 - MARGEN_LARGO) <= n <= tope(rango.hasta):
                 problems.append(
-                    f(f"video/problemas/{part}", palabras=n, desde=rango.desde, hasta=rango.hasta)
+                    f(
+                        f"video/problemas/{part}",
+                        campo=campo,
+                        palabras=n,
+                        desde=rango.desde,
+                        hasta=rango.hasta,
+                    )
                 )
         return problems
 
@@ -187,7 +200,14 @@ class VideoScriptBuilder:
                 )
                 for m, tipo in zip(momentos, tipos, strict=True)
             ],
-            calabaza=PresenterLines(intro=paquete.intro.strip(), outro=paquete.outro.strip()),
+            calabaza=PresenterLines(
+                intro=paquete.intro.strip(),
+                outro=paquete.outro_publico.strip(),  # la primera; Lucas puede pasar a la otra
+                outros={
+                    "publico": paquete.outro_publico.strip(),
+                    "consejo": paquete.outro_consejo.strip(),
+                },
+            ),
             parrafos_por_acto={n: len(narrative.paragraphs(n)) for n in narrative.numbers()},
             narrative_hash=narrative_hash(content),
             seed=seed,

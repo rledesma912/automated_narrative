@@ -1,4 +1,4 @@
-.PHONY: api ui dev-all dev-up dev-down dev-rebuild dev-status dev-logs dev-db install test lint format clean help db db-clean list status export generate init export-yaml deploy deploy-check
+.PHONY: api ui dev-all dev-up dev-down dev-rebuild dev-status dev-logs dev-db install test lint format clean help db db-clean list status export generate init export-yaml deploy deploy-check muneco-install
 
 # ── Variables y Configuración ─────────────────────────────────────────────────
 
@@ -85,6 +85,10 @@ deploy:
 install:
 	uv sync
 	cd $(FRONTEND_DIR) && npm install
+
+# El muñeco 3D de la Calabaza (Spec-910): lo copia a una carpeta fija y dice cómo prenderlo
+muneco-install:
+	@scripts/bash/muneco_install.sh
 
 # ── Desarrollo ────────────────────────────────────────────────────────────────
 

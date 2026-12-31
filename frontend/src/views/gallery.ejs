@@ -74,11 +74,11 @@ function renderStatusLabel(s) {
                 <% if (s.video_narrative_id) { %>
                   <a href="/historia/<%= s.id %>/relatos/<%= s.video_narrative_id %>/video"
                      class="btn-forge-outline-sm" data-para-el-video="<%= s.video_narrative_id %>">
-                    <i data-lucide="clapperboard" class="w-4 h-4"></i> Para el video
+                    <i data-lucide="clapperboard" class="w-4 h-4"></i> El video
                   </a>
                 <% } else { %>
                   <%/* Spec-630 B21: que se note qué falta, no solo qué hay. */%>
-                  <span class="chip-forge" data-sin-guion>Sin guion para el video</span>
+                  <span class="chip-forge" data-sin-guion>Video sin empezar</span>
                 <% } %>
               <% } else if (s.status === 'failed') { %>
                 <a href="/generar/stream/<%= s.id %>"

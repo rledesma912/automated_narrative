@@ -101,3 +101,25 @@ def test_el_prompt_va_en_positivo_y_con_su_plano():
     assert "Framed from the chest up" in prompt("cerca")
     assert "holding the microphone" in prompt("medio")
     assert "{plano}" not in prompt("medio")
+
+
+def test_una_oracion_larga_se_parte_donde_la_parte_la_voz():
+    """Spec-910: antes se cortaba en la puntuación más cercana y el texto no era el que se oía."""
+    from src.application.services.calabaza.plan import _entre, partir_por_lo_dicho
+
+    texto = "Conozco a algunos de ustedes: encontrarían una rama así ... y la guardarían siempre."
+    dichas = [(p, 0.5 * i, 0.5 * i + 0.5) for i, p in enumerate(texto.replace("... ", "").split())]
+    a, b = partir_por_lo_dicho(texto, 4.5, dichas)
+    assert a == "Conozco a algunos de ustedes: encontrarían una rama así"
+    assert b == "y la guardarían siempre."
+    # La palabra que cae justo en el corte va en un solo pedazo.
+    assert len(_entre(dichas, 0, 4.4)) + len(_entre(dichas, 4.4, 99)) == len(dichas)
+    # Nunca queda una mitad vacía.
+    assert all(partir_por_lo_dicho("Buenas noches.", 9.0, [("Buenas", 0, 1), ("noches", 1, 2)]))
+
+
+def test_la_cortina_no_lleva_la_fecha_de_la_version():
+    from src.application.services.calabaza.montaje import sin_fecha
+
+    assert sin_fecha("El monte prohibido · 2026-11-06 20:07") == "El monte prohibido"
+    assert sin_fecha("Uno · dos") == "Uno · dos"

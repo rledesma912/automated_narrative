@@ -122,6 +122,11 @@ async def test_las_tarjetas(client, monkeypatch):
     assert por["Corto apagado"]["structure"] == "corto"
     assert por["Al día"]["ia_disponible"] is True
     assert por["Al día"]["trabajando"] is False
+    # Spec-900: en qué andan el intro y el outro; sin guion, todavía no hay piezas.
+    sin_empezar = {"clave": "sin_empezar", "paso": 1, "faltan": 0}
+    assert (por["Al día"]["intro"], por["Al día"]["outro"]) == (sin_empezar, sin_empezar)
+    assert (por["Sin guion"]["intro"], por["Sin guion"]["outro"]) == (None, None)
+    assert por["Al día"]["trabajo"] is None
 
 
 async def test_con_la_ia_trabajando(client):
@@ -134,3 +139,22 @@ async def test_con_la_ia_trabajando(client):
 
     [tarjeta] = (await client.get("/api/v1/video/historias")).json()
     assert tarjeta["trabajando"] is True
+    assert tarjeta["trabajo"] == {"kind": "full_generation", "cual": None, "paso": None}
+
+
+async def test_dice_que_se_esta_haciendo_de_la_calabaza(client):
+    from src.domain.jobs import Job, JobKind
+    from src.infrastructure.database.repositories import SQLJobRepository
+
+    story = await _historia("Con tomas")
+    await _guion(await _version(story, 1))
+    await SQLJobRepository().create(
+        Job(
+            story_id=story.id,
+            kind=JobKind.CALABAZA_VIDEO,
+            params={"cual": "intro", "paso": "tomas"},
+        )
+    )
+
+    [tarjeta] = (await client.get("/api/v1/video/historias")).json()
+    assert tarjeta["trabajo"] == {"kind": "calabaza_video", "cual": "intro", "paso": "tomas"}

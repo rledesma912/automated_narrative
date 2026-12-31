@@ -64,8 +64,9 @@ def _paquete(n: int) -> PaqueteIA:
         narra="hombre",
         bloques=bloques,
         momentos=_momentos(n),
-        intro=" ".join(["Bienvenidos a mi cripta, pónganse cómodos."] * 10),
-        outro=" ".join(["Conozco a algunos de ustedes, no me quedaría."] * 15) + " Buenas noches.",
+        intro=" ".join(["Bienvenidos a mi cripta, pónganse cómodos."] * 5),
+        outro_publico=" ".join(["Conozco a algunos de ustedes, no me quedaría."] * 6),
+        outro_consejo=" ".join(["Conozco a algunos de ustedes, no me quedaría."] * 6),
     )
 
 

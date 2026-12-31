@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.application.services.calabaza.banco import banco
 from src.config import settings
 from src.infrastructure.database.connection import init_db
 from src.infrastructure.database.repositories.job_repository import SQLJobRepository
@@ -32,6 +33,7 @@ from src.presentation.validation import validation_handler
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    banco()  # Spec-910: un movimiento mal escrito se ve al arrancar, no con Lucas esperando
     await init_db()
     await SQLStoryRepository().recover_processing_stories()
     await SQLJobRepository().recover_interrupted(message("job.interrumpida"))

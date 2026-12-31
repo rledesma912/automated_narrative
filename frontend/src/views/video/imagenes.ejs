@@ -1,0 +1,5 @@
+<%/* Spec-900 §3.3 (Spec-610 §3.7.2): «Las imágenes del video». Lo dibuja public/js/video-imagenes.js. */%>
+<%- include('_arriba') %>
+  <section class="flex flex-wrap items-baseline gap-x-6 gap-y-2" aria-label="Cuántas imágenes" data-resumen></section>
+  <section data-panel="mapa" class="flex flex-col gap-4"></section>
+<%- include('_abajo', { scripts: ['video-imagenes'] }) %>

@@ -1,12 +1,15 @@
 import { describe, it, expect } from "vitest";
 import ejs from "ejs";
 import path from "path";
+import { situacion } from "../../../src/utils/situacion";
 
-/** Spec-870: «Para el video» en el menú y su lista de historias. */
+/** Spec-900 §3.1 y §3.2 (antes Spec-870): «Videos» en el menú y la lista para elegir historia. */
 const vista = path.join(process.cwd(), "src/views/video/index.ejs");
 const sidebar = path.join(process.cwd(), "src/views/partials/sidebar.ejs");
+const inicio = path.join(process.cwd(), "src/views/home.ejs");
 
-const tarjeta = (extra: Record<string, unknown> = {}) => ({
+const sinEmpezar = { clave: "sin_empezar", paso: 1, faltan: 0 };
+const fila = (extra: Record<string, unknown> = {}) => ({
   story_id: "s1",
   title: "El monte prohibido",
   structure: "medio",
@@ -15,101 +18,109 @@ const tarjeta = (extra: Record<string, unknown> = {}) => ({
   estado: null,
   nueva_sin_guion_id: null,
   trabajando: false,
+  trabajo: null,
+  intro: null,
+  outro: null,
   ia_disponible: true,
   ia_nota: null,
   ...extra,
 });
+const empezada = (extra: Record<string, unknown> = {}) =>
+  fila({ con_guion: true, estado: "al_dia", intro: sinEmpezar, outro: sinEmpezar, ...extra });
 const render = (historias: unknown[], estimateLabels: Record<string, string> = {}) =>
-  ejs.renderFile(vista, { historias, estimateLabels });
+  ejs.renderFile(vista, { historias, estimateLabels, situacion });
 
-describe("Para el video: la lista", () => {
-  it("sin relatos: la nota dice cómo se consigue uno", async () => {
+describe("Videos: elegir la historia", () => {
+  it("sin relatos: una nota y ningún grupo", async () => {
     const html = await render([]);
-    expect(html).toContain("nota-forge--info");
     expect(html).toContain("Todavía no hay relatos.");
+    expect(html).not.toContain("data-grupo");
   });
 
-  it("sin guion: chip «Sin guion» y el botón para armarlo con su tiempo", async () => {
-    const html = await render([tarjeta()], { video_script: "≈ 2 min" });
-    expect(html).toContain("chip-forge--info");
-    expect(html).toContain("Sin guion");
-    expect(html).toMatch(/data-armar-guion="n1"[^>]*data-story-id="s1"/);
+  it("solo nuevas: «Empezar» con su tiempo, sin el grupo de las empezadas", async () => {
+    const html = await render([fila()], { video_script: "≈ 2 min" });
+    expect(html).toContain('data-grupo="nuevas"');
+    expect(html).not.toContain('data-grupo="empezadas"');
+    expect(html).toMatch(/data-armar-guion="n1"[^>]*data-story-id="s1"[^>]*>Empezar</);
     expect(html).toContain("Tarda ≈ 2 min.");
     expect(html).toContain('data-guion-error="n1"');
     expect(html).not.toContain('href="/historia/s1/relatos/n1/video"');
   });
 
-  it("guion al día: chip «Con guion» y va a la página del video", async () => {
-    const html = await render([tarjeta({ con_guion: true, estado: "al_dia" })]);
-    expect(html).toContain("chip-forge--cumple");
-    expect(html).toContain("Con guion");
-    expect(html).toContain('href="/historia/s1/relatos/n1/video"');
+  it("empezada: en qué andan el intro y el outro, y «Seguir» lleva a la historia", async () => {
+    const html = await render([
+      empezada({ intro: { clave: "listo", paso: 4, faltan: 0 }, outro: { clave: "falta_elegir", paso: 3, faltan: 4 } }),
+    ]);
+    expect(html).not.toContain('data-grupo="nuevas"');
+    expect(html).toMatch(/Intro <span class="chip-forge chip-forge--cumple">Listo para descargar</);
+    expect(html).toMatch(/Outro <span class="chip-forge chip-forge--parcial">Falta elegir 4</);
+    expect(html).toMatch(/href="\/historia\/s1\/relatos\/n1\/video"[^>]*>Seguir</);
     expect(html).not.toContain("data-armar-guion");
   });
 
-  it.each(["cambio_el_texto", "cambiaron_parrafos"])("guion viejo (%s): «El relato cambió» y va a la misma página", async (estado) => {
-    const html = await render([tarjeta({ con_guion: true, estado })]);
-    expect(html).toContain("chip-forge--parcial");
-    expect(html).toContain("El relato cambió");
-    expect(html).toContain('href="/historia/s1/relatos/n1/video"');
+  it("las empezadas van primero, aunque sean más viejas", async () => {
+    const html = await render([fila({ title: "La nueva" }), empezada({ title: "La empezada" })]);
+    expect(html.indexOf("La empezada")).toBeLessThan(html.indexOf("La nueva"));
   });
 
-  it("versión nueva sin guion: la pista y el botón sobre esa versión (D3)", async () => {
-    const html = await render([tarjeta({ con_guion: true, estado: "al_dia", nueva_sin_guion_id: "n2" })]);
-    expect(html).toContain("Hay una versión más nueva del relato, sin guion");
-    expect(html).toMatch(/data-armar-guion="n2"[^>]*data-story-id="s1"/);
-    expect(html).toContain("Armar el guion de la versión nueva");
+  it("si el relato cambió, lo dice", async () => {
+    expect(await render([empezada({ estado: "cambiaron_parrafos" })])).toContain("El relato cambió");
+    expect(await render([empezada()])).not.toContain("El relato cambió");
+  });
+
+  it("versión más nueva: el botón sobre esa versión", async () => {
+    const html = await render([empezada({ nueva_sin_guion_id: "n2" })]);
+    expect(html).toContain("Hay una versión más nueva del relato");
+    expect(html).toMatch(/data-armar-guion="n2"[^>]*>Empezar con la nueva</);
     expect(html).toContain('data-guion-error="n2"');
   });
 
-  it("con la IA del largo apagada: el botón no se puede usar", async () => {
-    const html = await render([tarjeta({ ia_disponible: false, ia_nota: "Por ahora no se pueden escribir historias medias" })]);
+  it("con la IA del largo apagada: el botón no se puede usar y dice por qué", async () => {
+    const html = await render([fila({ ia_disponible: false, ia_nota: "Por ahora no se pueden escribir historias medias" })]);
     expect(html).toMatch(/data-ia-apagada disabled[^>]*data-armar-guion="n1"/);
+    expect(html).toContain("Por ahora no se pueden escribir historias medias");
   });
 
-  it("con la IA trabajando: lo dice y el botón queda apagado", async () => {
-    const html = await render([tarjeta({ trabajando: true })]);
+  it("trabajando: dice qué está haciendo y no deja empezar otra cosa", async () => {
+    const tomas = { trabajando: true, trabajo: { kind: "calabaza_video", cual: "intro", paso: "tomas" } };
+    expect(await render([empezada(tomas)])).toContain("Haciendo las tomas del intro");
+    const html = await render([fila({ trabajando: true, trabajo: { kind: "full_generation" } })]);
     expect(html).toContain("La IA está trabajando");
     expect(html).toMatch(/disabled[^>]*data-armar-guion="n1"/);
   });
 
-  it("el largo como en la galería: «Corto» y «Larga»; la media sin chip", async () => {
-    const html = await render([
-      tarjeta({ story_id: "c", structure: "corto" }),
-      tarjeta({ story_id: "l", structure: "largo" }),
-      tarjeta({ story_id: "m" }),
-    ]);
-    expect(html).toContain("data-corto");
-    expect(html).toContain("data-larga");
-    expect(html.match(/data-corto|data-larga/g)).toHaveLength(2);
+  it("ningún botón lleno: es una lista, no hay uno que sea el que sigue", async () => {
+    const html = (await render([fila(), empezada()])).split('id="ia-modal"')[0];
+    expect(html).not.toMatch(/btn-forge-sm\b/);
   });
 
-  it("los chips de cada tarjeta van en una lista (la calabaza suma el suyo después)", async () => {
-    const html = await render([tarjeta()]);
-    expect(html).toContain("data-video-chips");
-  });
-
-  it("el botón compartido se carga una vez, en el layout (como «Escribir el relato»)", async () => {
-    const layout = await import("fs").then((fs) =>
-      fs.readFileSync(path.join(process.cwd(), "src/views/partials/layout.ejs"), "utf8")
-    );
-    expect(layout).toContain("/js/armar-guion.js");
-    expect(await render([tarjeta()])).toContain("/js/ia-modal.js");
+  it("no habla de guion", async () => {
+    const texto = (await render([fila(), empezada()])).replace(/<[^>]+>/g, " ");
+    expect(texto).not.toMatch(/gui[oó]n/i);
   });
 });
 
-describe("Para el video: el menú", () => {
-  const menu = (activePage: string) => ejs.renderFile(sidebar, { activePage });
+describe("El menú y el inicio", () => {
+  const menu = (activePage: string, extra = {}) => ejs.renderFile(sidebar, { activePage, ...extra });
 
-  it("está antes de «Miniaturas»", async () => {
+  it("dos grupos: el que escribe y el que hace el video", async () => {
     const html = await menu("home");
-    expect(html).toContain('href="/video"');
-    expect(html.indexOf('href="/video"')).toBeLessThan(html.indexOf('href="/miniaturas"'));
-    expect(html).toContain("Para el video");
+    const orden = ["Escribir", "Nuevo relato", "Mis historias", "El video", "Videos", "Miniaturas"].map((t) => html.indexOf(`>${t}<`));
+    expect(orden.every((x) => x > 0)).toBe(true);
+    expect([...orden].sort((a, b) => a - b)).toEqual(orden);
+    expect(html).not.toContain("Para el video");
+    expect(html).not.toContain("Tablero");
+    expect(await menu("home", { tablero: true })).toContain("Tablero");
   });
 
-  it("se marca en /video y en la página del video", async () => {
-    const html = await menu("video");
-    expect(html).toMatch(/href="\/video" class="nav-link-forge nav-link-forge-active"/);
+  it("se marca en «Videos»", async () => {
+    expect(await menu("video")).toMatch(/href="\/video" class="nav-link-forge nav-link-forge-active"/);
+  });
+
+  it("el inicio tiene tres puertas del mismo peso", async () => {
+    const html = await ejs.renderFile(inicio, {});
+    for (const href of ["/nuevo", "/video", "/miniaturas"]) {
+      expect(html).toMatch(new RegExp(`<a href="${href}" class="btn-forge-sm">`));
+    }
   });
 });
