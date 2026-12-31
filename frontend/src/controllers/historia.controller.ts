@@ -50,19 +50,6 @@ export async function deleteStoryHandler(req: Request, res: Response): Promise<v
   }
 }
 
-export async function confirmDeleteModal(req: Request, res: Response): Promise<void> {
-  const { storyId } = req.params;
-  try {
-    const resp = await axios.get(`${CORE_API_URL}/api/v1/stories/${storyId}`, { timeout: 3000 });
-    res.render("partials/modal_confirm", {
-      message: `¿Estás seguro de que deseas eliminar definitivamente la historia "${resp.data.title || "Sin título"}"?`,
-      actionUrl: `/internal/historia/${storyId}`,
-      confirmText: "Eliminar Historia",
-    });
-  } catch {
-    res.status(404).send("Historia no encontrada");
-  }
-}
 
 function htmxRedirect(res: Response, req: import("express").Request, url: string): void {
   if (req.headers["hx-request"] === "true") {

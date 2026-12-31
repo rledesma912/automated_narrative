@@ -89,9 +89,12 @@ function renderStatusLabel(s) {
 
               <button
                 type="button"
-                hx-get="/modales/confirmar-borrar/<%= s.id %>"
-                hx-target="#modal-slot"
-                hx-swap="innerHTML"
+                hx-delete="/internal/historia/<%= s.id %>"
+                hx-swap="none"
+                hx-confirm="Se borra la historia con todo lo suyo: los actos, los relatos, la miniatura y lo del video. Después no se puede recuperar."
+                data-confirmar-titulo="¿Eliminar esta historia?"
+                data-confirmar-label="Eliminar la historia"
+                data-confirmar-nombre="<%= (s.title || '').trim() || 'Sin título' %>"
                 class="btn-forge-outline-danger-sm"
               >
                 <i data-lucide="trash-2" class="w-4 h-4"></i> Eliminar
@@ -103,4 +106,3 @@ function renderStatusLabel(s) {
     </div>
   <% } %>
 </div>
-<div id="modal-slot"></div>

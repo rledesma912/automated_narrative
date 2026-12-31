@@ -28,6 +28,14 @@ function dialogo() {
   };
 }
 
+describe("escribir el nombre para borrar (Spec-940)", () => {
+  it("no importan mayúsculas, acentos ni espacios; sí el nombre entero", () => {
+    expect(confirmar.sameName(" la criatura  del RIO parana", "La criatura del río Paraná")).toBe(true);
+    expect(confirmar.sameName("La criatura", "La criatura del río Paraná")).toBe(false);
+    expect(confirmar.sameName("", "La conejita")).toBe(false);
+  });
+});
+
 describe("ForgeConfirm.paint", () => {
   it("sin ícono ni nota queda como siempre: el aviso y sin nota", () => {
     const d = dialogo();

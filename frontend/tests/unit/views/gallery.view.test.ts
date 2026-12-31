@@ -20,10 +20,9 @@ describe("gallery view", () => {
       ],
     });
 
-    expect(html).toContain('hx-get="/modales/confirmar-borrar/story-1"');
-    expect(html).toContain('hx-target="#modal-slot"');
+    expect(html).toContain('hx-delete="/internal/historia/story-1"');
+    expect(html).toMatch(/data-confirmar-nombre="[^"]+"/); // Spec-940: hay que escribir el nombre
     expect(html).toContain("Eliminar");
-    expect(html).toContain('id="modal-slot"');
     expect(html).toContain("Ver relato");
   });
 
@@ -103,6 +102,6 @@ describe("fecha de la galería", () => {
     });
     expect(html).toContain('href="/historia/con/relatos/n-1/video"');
     expect(html.match(/data-sin-guion/g)).toHaveLength(1);
-    expect(html).toMatch(/href="\/historia\/sin\/relatos"[\s\S]*?data-sin-guion[\s\S]*?confirmar-borrar\/sin/);
+    expect(html).toMatch(/href="\/historia\/sin\/relatos"[\s\S]*?data-sin-guion[\s\S]*?internal\/historia\/sin/);
   });
 });

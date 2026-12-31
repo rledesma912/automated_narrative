@@ -85,7 +85,7 @@ test.describe("Capturas del tema", () => {
   test("modal de confirmación", async ({ page }) => {
     await page.goto("/galeria");
     await page.getByRole("button", { name: "Eliminar" }).first().click();
-    await page.locator("#modal-slot > *").first().waitFor();
+    await page.locator("#forge-confirm").waitFor();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(DESTINO, "09-modal.png") });
   });

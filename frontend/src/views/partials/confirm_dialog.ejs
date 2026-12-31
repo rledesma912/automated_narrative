@@ -14,6 +14,11 @@
     <i data-lucide="info" class="nota-forge__icono"></i>
     <p class="leading-relaxed" data-confirm-nota-texto></p>
   </div>
+  <%/* Spec-940: para borrar algo entero hay que escribir su nombre (`ask({ typeName })`). */%>
+  <label class="block mb-6" data-confirm-nombre hidden>
+    <span class="block mb-2">Para confirmar, escribí <strong class="select-all break-words" data-confirm-nombre-texto></strong></span>
+    <input type="text" class="w-full bg-forge-bg border border-forge-border px-3 py-2" data-confirm-nombre-input autocomplete="off" autocapitalize="off" spellcheck="false">
+  </label>
   <div class="flex flex-wrap justify-end gap-3">
     <button type="button" class="btn-forge-outline-sm" data-confirm-cancelar>Cancelar</button>
     <button type="button" class="btn-forge-sm" data-confirm-aceptar>Confirmar</button>

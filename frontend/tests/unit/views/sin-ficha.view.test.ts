@@ -7,7 +7,8 @@ import path from "path";
  * Ninguna vista ni script la enlaza: los links van a «Los actos» o al relato.
  */
 const ROOTS = ["src/views", "public/js"].map((d) => path.join(process.cwd(), d));
-const FICHA = /\/historia\/(?:<%=[^%]*%>|\$\{[^}]*\})(?=["'`])/;
+// «/internal/historia/{id}» no es un link: es el pedido de borrar (Spec-940).
+const FICHA = /(?<!\/internal)\/historia\/(?:<%=[^%]*%>|\$\{[^}]*\})(?=["'`])/;
 
 function files(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -31,5 +32,6 @@ describe("sin links a la ficha", () => {
     expect(FICHA.test('<a href="/historia/<%= s.id %>">')).toBe(true);
     expect(FICHA.test("href=`/historia/${id}`")).toBe(true);
     expect(FICHA.test('<a href="/historia/<%= s.id %>/relatos">')).toBe(false);
+    expect(FICHA.test('hx-delete="/internal/historia/<%= s.id %>"')).toBe(false);
   });
 });

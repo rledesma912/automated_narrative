@@ -241,9 +241,6 @@ POST /historia/:storyId/generar-relato → generateNarrativeHandler
 DELETE /internal/historia/:storyId → deleteStoryHandler
 PATCH /internal/historia/:storyId/file-path → updateFilePathHandler
 
-// Modals (HTMX)
-GET  /modales/confirmar-borrar/:storyId → confirmDeleteModal
-
 // Relatos (Spec-235)
 GET  /historia/:storyId/relatos → relatosPage
 ```
@@ -329,8 +326,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[gallery.ejs] --> B[click Eliminar]
-    B --> C[GET /modales/confirmar-borrar/:id<br/>HTMX]
-    C --> D[modal_confirm.ejs<br/>partial]
+    B --> C[ForgeConfirm<br/>hx-confirm]
+    C --> D[escribir el nombre<br/>de la historia]
     D --> E[click Confirmar]
     E --> F[DELETE /internal/historia/:id]
     F --> G[deleteStory in Core]
@@ -445,9 +442,9 @@ sequenceDiagram
 ### 1. HTMX for Partial Updates
 
 ```html
-<button hx-get="/modales/confirmar-borrar/:id"
-        hx-target="#modal-slot"
-        hx-swap="innerHTML">
+<button hx-delete="/internal/historia/:id"
+        hx-swap="none"
+        hx-confirm="…" data-confirmar-nombre="El título">
   Eliminar
 </button>
 ```
