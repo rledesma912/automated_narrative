@@ -21,8 +21,7 @@ function files(dir: string): string[] {
 
 const SOURCES = DIRS.flatMap(files).map((f) => [f, fs.readFileSync(path.join(ROOT, f), "utf-8")] as const);
 
-/** Adorno que no es un estado: el ícono del modal de borrar. */
-const EXCEPTIONS = ["src/views/partials/modal_confirm.ejs:p-3 bg-forge-error-bg rounded-full", "src/views/partials/layout.ejs:border-forge-error-border"];
+const EXCEPTIONS = ["src/views/partials/layout.ejs:border-forge-error-border"];
 
 describe("gramática visual", () => {
   it("chips y notas no son botones ni links, ni llevan hover", () => {
