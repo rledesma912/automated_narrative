@@ -1,5 +1,5 @@
 """Armar el paquete para el video (Spec-610 §3.2): una llamada a la IA (rol `guion`),
-los chequeos sin IA y, si algo no cumple, un reintento con la lista de problemas."""
+los chequeos sin IA y, si algo no cumple, hasta dos reintentos con la lista de problemas."""
 
 import logging
 
@@ -17,6 +17,8 @@ from src.messages import message
 logger = logging.getLogger(__name__)
 
 ROLE = "guion"
+# Spec-930: desde el segundo, lo que se puede acomodar sin la IA se acomoda.
+INTENTOS = 3
 
 
 class VideoScriptError(ValueError):
@@ -35,7 +37,8 @@ class VideoScriptService:
         if not acts.acts:
             raise VideoScriptError(message("video.relato_sin_actos"))
         problems: list[str] = []
-        for attempt in (1, 2):
+        tried: list[tuple[int, PaqueteIA]] = []
+        for attempt in range(1, INTENTOS + 1):
             system, user = self.prompts.build(story, acts, problems)
             paquete, elapsed = await generate_structured(
                 self.llm, role=ROLE, prompt=user, system_prompt=system, output=PaqueteIA
@@ -47,4 +50,15 @@ class VideoScriptService:
             if not problems:
                 return self.builder.build(paquete, acts, narrative.id, narrative.content)
             logger.warning("[VIDEO] problemas: %s", problems)
+            tried.append((len(problems), paquete))
+            repaired = self.builder.repair(paquete, acts) if attempt > 1 else None
+            if repaired is not None:
+                logger.warning("[VIDEO] acomodado sin la IA")
+                return self.builder.build(repaired, acts, narrative.id, narrative.content)
+        # Ninguno salió bien: el que menos problemas tuvo, acomodado como se pueda.
+        for _, paquete in sorted(tried, key=lambda t: t[0]):
+            repaired = self.builder.repair(paquete, acts, last=True)
+            if repaired is not None:
+                logger.warning("[VIDEO] acomodado a la fuerza")
+                return self.builder.build(repaired, acts, narrative.id, narrative.content)
         raise VideoScriptError(message("video.no_se_pudo_armar", cantidad=len(problems)))

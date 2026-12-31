@@ -1,22 +1,28 @@
 /**
  * Corregir el relato acto por acto (Spec-610 §3.1, §3.7.1 — D20).
  *
- * Un acto a la vez: la lista de la izquierda y los botones de abajo cambian de acto;
- * cada cuadro se guarda solo (PUT /api/v1/generated-narratives/{id}/acts/{n}) y,
- * después de guardar, se vuelven a pedir los avisos del control de repetición.
+ * Un acto a la vez: la lista de la izquierda y los botones de abajo cambian de acto.
+ * «Guardar los cambios» guarda los actos que cambiaron, y nada más (Spec-930: el guardado
+ * automático de antes llegó a escribir en el relato que se había abierto primero). Después de
+ * guardar se vuelven a pedir los avisos del control de repetición.
  * Las cuentas de tiempo son las de tiempos.js (las mismas que el Core).
  */
 (function () {
   "use strict";
 
+  // Con hx-boost el script se ejecuta en cada visita: los listeners se ponen una sola vez.
+  if (window.ForgeCorregir) {
+    window.ForgeCorregir.init();
+    return;
+  }
+
   const API = "/api/v1";
-  const DEBOUNCE_MS = 800;
   const T = window.ForgeTiempos;
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
   let page = null;
-  const pending = new Map(); // número de acto → { timer, promise }
+  let guardando = false;
 
   // ── Cuentas ─────────────────────────────────────────────────────────────
 
@@ -123,63 +129,72 @@
   }
 
   async function reloadWarnings() {
+    const de = page;
     try {
-      const resp = await fetch(`${API}/generated-narratives/${page.narrativeId}/repetition`);
-      if (resp.ok) page.repetition = await resp.json();
+      const resp = await fetch(`${API}/generated-narratives/${de.narrativeId}/repetition`);
+      if (resp.ok) de.repetition = await resp.json();
     } catch {
       /* se quedan los avisos que había */
     }
+    if (de !== page) return; // mientras tanto se abrió otro relato
     renderWarnings();
     refreshCounts();
   }
 
-  // ── Guardado automático ─────────────────────────────────────────────────
+  // ── Guardar ─────────────────────────────────────────────────────────────
 
-  function schedule(n) {
-    const entry = pending.get(n) || { timer: null, promise: Promise.resolve() };
-    clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => runSave(n), DEBOUNCE_MS);
-    pending.set(n, entry);
-    window.ForgeGuardado.status("pending", "Sin guardar…");
+  /** Los actos que cambiaron desde lo último guardado. */
+  const cambiados = () => (page ? actNumbers().filter((n) => textOf(n) !== page.visto[n]) : []);
+
+  function refreshSave() {
+    const hay = cambiados().length > 0;
+    $$("[data-guardar]").forEach((b) => (b.disabled = guardando || !hay));
+    $$("[data-sin-guardar]").forEach((el) => el.classList.toggle("hidden", !hay));
   }
 
-  function runSave(n) {
-    const entry = pending.get(n);
-    if (!entry) return Promise.resolve();
-    clearTimeout(entry.timer);
-    entry.timer = null;
-    entry.promise = entry.promise.then(() => save(n)).catch(() => {});
-    return entry.promise;
-  }
-
-  async function flushAll() {
-    await Promise.all([...pending.keys()].map((n) => (pending.get(n).timer ? runSave(n) : pending.get(n).promise)));
-  }
-
-  async function save(n) {
+  /** Guarda lo que cambió en el relato de esta página. Devuelve si quedó todo guardado. */
+  async function guardar() {
+    if (guardando) return false;
+    const de = page;
     const G = window.ForgeGuardado;
-    if (!textOf(n).trim()) {
-      G.status("error", "No se guardó: el acto no puede quedar vacío");
-      return;
-    }
+    guardando = true;
+    refreshSave();
     G.status("saving", "Guardando…");
-    const resp = await fetch(`${API}/generated-narratives/${page.narrativeId}/acts/${n}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: textOf(n) }),
-    });
-    if (!resp.ok) {
-      let detail = "";
-      try {
-        detail = (await resp.json()).detail;
-      } catch {
-        /* sin cuerpo */
+    try {
+      for (const n of cambiados()) {
+        const error = await guardarActo(de, n, textOf(n));
+        if (error) {
+          G.status("error", `No se guardó: ${error}`);
+          return false;
+        }
       }
-      G.status("error", resp.status === 409 ? "No se guardó: la IA está trabajando en esta historia" : `No se guardó: ${detail || resp.status}`);
-      throw new Error(String(resp.status));
+      G.status("ok", "Guardado");
+    } finally {
+      guardando = false;
+      refreshSave();
     }
-    G.status("ok", "Guardado");
-    await reloadWarnings();
+    reloadWarnings();
+    return true;
+  }
+
+  /** Vacío si se guardó; si no, por qué. `base` es lo que esta página cree que hay guardado:
+   * si no coincide, el Core no lo pisa. */
+  async function guardarActo(de, n, text) {
+    if (!text.trim()) return `el acto ${n} no puede quedar vacío`;
+    try {
+      const resp = await fetch(`${API}/generated-narratives/${de.narrativeId}/acts/${n}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, base: de.base[n] }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) return resp.status === 409 ? "la IA está trabajando en esta historia" : data.detail || `error ${resp.status}`;
+      de.base[n] = data.text;
+      de.visto[n] = text;
+      return "";
+    } catch {
+      return "no hay conexión";
+    }
   }
 
   // ── Cambiar de acto y regenerar ─────────────────────────────────────────
@@ -203,7 +218,9 @@
       confirmLabel: "Regenerar el acto",
     });
     if (!ok) return;
-    await flushAll();
+    // Lo cambiado en los otros actos se guarda; lo de este se pierde (lo dijo la pregunta).
+    if (page.visto[n] !== undefined) $(`[data-acto-texto="${n}"]`).value = page.visto[n];
+    if (cambiados().length && !(await guardar())) return; // el aviso ya dice por qué
     const resp = await fetch(`${API}/stories/${page.storyId}/jobs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -236,17 +253,45 @@
 
   // ── Eventos ─────────────────────────────────────────────────────────────
 
+  // La página abierta de verdad, aunque se haya llegado con «Atrás».
+  const alDia = () => {
+    if (!page || page.root !== $("[data-corregir]")) init();
+    return page;
+  };
+
   document.addEventListener("input", (e) => {
-    const area = e.target.closest && e.target.closest("[data-acto-texto]");
-    if (!page || !area) return;
-    schedule(Number(area.dataset.actoTexto));
+    const area = e.target.closest && e.target.closest("[data-corregir] [data-acto-texto]");
+    if (!area || !alDia()) return;
+    refreshSave();
     refreshCounts();
   });
 
+  // Irse con cambios sin guardar: se pregunta antes.
+  document.addEventListener(
+    "click",
+    async (e) => {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      if (!$("[data-corregir]") || !cambiados().length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const ok = await window.ForgeConfirm.ask({
+        title: "¿Salir sin guardar?",
+        message: "Se pierde lo que cambiaste desde la última vez que guardaste.",
+        confirmLabel: "Salir sin guardar",
+      });
+      if (!ok) return;
+      page.visto = Object.fromEntries(actNumbers().map((n) => [n, textOf(n)]));
+      a.click();
+    },
+    true,
+  );
+
   document.addEventListener("click", (e) => {
-    if (!page) return;
+    if (!e.target.closest || !e.target.closest("[data-corregir]") || !alDia()) return;
     const tab = e.target.closest("[data-acto-tab]");
     if (tab) return show(Number(tab.dataset.actoTab));
+    if (e.target.closest("[data-guardar]")) return guardar();
     const find = e.target.closest("[data-buscar]");
     if (find) {
       const [n, i] = find.dataset.buscar.split(":").map(Number);
@@ -260,10 +305,7 @@
   document.addEventListener("forge:job-failed", onJobFinished);
 
   window.addEventListener("beforeunload", (e) => {
-    if ([...pending.values()].some((p) => p.timer)) {
-      [...pending.keys()].forEach(runSave);
-      e.preventDefault();
-    }
+    if ($("[data-corregir]") && cambiados().length) e.preventDefault();
   });
 
   function init() {
@@ -278,8 +320,11 @@
     } catch {
       /* sin datos */
     }
-    pending.clear();
     page = {
+      root,
+      // Lo que el Core tiene guardado de cada acto, según esta página.
+      base: Object.fromEntries($$("[data-acto-texto]", root).map((t) => [t.dataset.actoTexto, t.defaultValue])),
+      visto: Object.fromEntries($$("[data-acto-texto]", root).map((t) => [t.dataset.actoTexto, t.defaultValue])),
       storyId: root.dataset.storyId,
       narrativeId: root.dataset.narrativeId,
       repetition: data.repetition || null,
@@ -288,8 +333,9 @@
     };
     renderWarnings();
     refreshCounts();
+    refreshSave();
   }
 
-  window.ForgeCorregir = { init, flushAll };
+  window.ForgeCorregir = { init };
   init();
 })();

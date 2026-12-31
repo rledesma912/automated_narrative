@@ -1,5 +1,8 @@
 """Spec-610 T1.1: partir y unir los actos de un relato guardado."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from src.application.services import narrative_acts
@@ -63,6 +66,16 @@ def test_reemplazar_normaliza_el_texto():
 def test_reemplazar_un_acto_que_no_existe():
     with pytest.raises(KeyError):
         narrative_acts.replace_act(_consolidado(ACTO_1), 3, "Texto.")
+
+
+@pytest.mark.parametrize(
+    "caso", json.loads(Path("tests/fixtures/video/parrafos_casos.json").read_text(encoding="utf-8"))
+)
+def test_parrafos_pegados_o_separados(caso):
+    """Spec-930: los mismos casos que `parrafosDe` en el frontend."""
+    parrafos = narrative_acts.paragraphs(caso["texto"])
+    assert parrafos == caso["parrafos"]
+    assert narrative_acts.paragraphs("\n\n".join(parrafos)) == parrafos  # guardar no los cambia
 
 
 def test_un_parrafo_con_salto_simple_sigue_siendo_uno():

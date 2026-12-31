@@ -176,6 +176,15 @@ async def test_errores_de_la_api_son_un_mensaje_claro(status, code, cause, match
     assert len(client.chat.completions.calls) == 1  # sin reintentos
 
 
+async def test_el_tope_de_gasto_de_la_cuenta_no_es_saturada():
+    """Spec-930: así lo mandó OpenAI el 2026-12-31."""
+    error = status_error(429, code="organization_spend_limit_exceeded", type_="insufficient_quota")
+    adapter, _ = _adapter(error)
+    with pytest.raises(LLMUnavailableError, match="tope de gasto") as exc:
+        await adapter.generate("prompt")
+    assert exc.value.cause == "credito"
+
+
 async def test_sin_conexion_es_un_mensaje_claro():
     adapter, _ = _adapter(connection_error())
     with pytest.raises(LLMUnavailableError, match="sin conexión") as exc:

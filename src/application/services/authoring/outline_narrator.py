@@ -17,7 +17,7 @@ import re
 
 from pydantic import BaseModel
 
-from src.application.services import recursos_gastados
+from src.application.services import narrative_acts, recursos_gastados
 from src.application.services.authoring import catalog, context, molde, workshop_rules
 from src.application.services.authoring.lugares import en_lugar
 from src.application.services.authoring.structured_llm import generate_structured
@@ -375,7 +375,7 @@ class OutlineNarrator:
     def _ending_of(self, previous_text: str) -> str:
         """Spec-560 A1 / Spec-590: el último párrafo del acto anterior, textual, para seguir
         desde ahí (hasta 120 palabras: si es más largo, sus últimas oraciones)."""
-        paragraphs = [p for p in re.split(r"\n\s*\n", previous_text.strip()) if p.strip()]
+        paragraphs = narrative_acts.paragraphs(previous_text)
         if not paragraphs:
             return ""
         parts = re.split(r"(?<=[.!?…»])\s+", " ".join(paragraphs[-1].split()))

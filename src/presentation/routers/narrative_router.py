@@ -1,5 +1,6 @@
 """GeneratedNarrative router."""
 
+import asyncio
 import logging
 import re
 from uuid import UUID
@@ -20,6 +21,7 @@ from src.presentation.schemas.response import GeneratedNarrativeResponse
 
 logger = logging.getLogger(__name__)
 
+_guardando = asyncio.Lock()
 router = APIRouter(tags=["GeneratedNarratives"])
 
 
@@ -234,6 +236,8 @@ async def update_narrative_act(
         raise HTTPException(status_code=404, detail=message("api.relato_sin_acto", acto=number))
     if not narrative_acts.normalize(request.text):
         raise HTTPException(status_code=422, detail=message("api.acto_vacio"))
+    if request.base is None:
+        raise HTTPException(status_code=422, detail=message("api.acto_sin_base"))
     active = await SQLJobRepository().get_active_for_story(narrative.story_template_id)
     if active is not None:
         raise HTTPException(
@@ -241,7 +245,14 @@ async def update_narrative_act(
             detail=message("api.ia_trabajando"),
             headers={"X-Job-Id": str(active.id)},
         )
-    saved = await use_case.update_act(nid, number, request.text)
+    # Spec-930: guardar es leer el relato, cambiar un acto y escribirlo entero. De a uno: dos
+    # actos guardados a la vez se pisaban.
+    async with _guardando:
+        fresh = await use_case.get_by_id(nid)
+        current = narrative_acts.split(fresh.content).acts.get(number, "") if fresh else ""
+        if narrative_acts.normalize(current) != narrative_acts.normalize(request.base):
+            raise HTTPException(status_code=412, detail=message("api.acto_cambio"))
+        saved = await use_case.update_act(nid, number, request.text)
     text = narrative_acts.split(saved.content).acts[number]
     return {
         "number": number,

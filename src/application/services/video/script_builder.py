@@ -14,7 +14,7 @@ from src.application.services.narrative_acts import NarrativeActs, structure_of_
 from src.application.services.template_loader import TemplateLoader
 from src.application.services.video import type_mix
 from src.application.services.video.config import VideoConfig
-from src.application.services.video.schema import BloqueIA, PaqueteIA
+from src.application.services.video.schema import BloqueIA, MomentoIA, PaqueteIA
 from src.domain.video import Mark, PresenterLines, ReadingBlock, VideoScript, VisualMoment
 
 # Un largo de la calabaza fuera del rango se acepta hasta este margen: el modelo cuenta
@@ -56,6 +56,46 @@ def find_phrase(tokens: list[str], phrase: str, taken: set[int]) -> tuple[int, i
     return None
 
 
+def _cover(items: list, counts: dict[int, int]) -> list | None:
+    """Los mismos ítems, con rangos que cubren cada acto entero, en orden y sin pisarse. Un
+    párrafo que nadie tomó va con el ítem de antes (los primeros, con el primero). None si un
+    acto no tiene ninguno."""
+    out: list = []
+    for act, total in counts.items():
+        if not total:
+            continue
+        own = sorted((x for x in items if x.acto == act), key=lambda x: (x.desde, x.hasta))
+        own = [x for x in own if x.desde <= total and x.hasta >= 1]
+        starts: list[tuple[int, object]] = []
+        for x in own:
+            start = max(x.desde, starts[-1][0] + 1 if starts else 1)
+            if start <= min(x.hasta, total):
+                starts.append((start, x))
+        if not starts:
+            return None
+        for k, (start, x) in enumerate(starts):
+            end = starts[k + 1][0] - 1 if k + 1 < len(starts) else total
+            out.append(x.model_copy(update={"desde": 1 if k == 0 else start, "hasta": end}))
+    return out
+
+
+def _spread(items: list, counts: dict[int, int]) -> list:
+    """Si ningún ítem de un acto cae en sus párrafos (los numeró de corrido con los de antes), se
+    reparten por orden. Los de un acto que no existe se van."""
+    out: list = []
+    for act, total in counts.items():
+        own = [x for x in items if x.acto == act]
+        if own and total and not any(max(x.desde, 1) <= min(x.hasta, total) for x in own):
+            own = sorted(own, key=lambda x: (x.desde, x.hasta))[:total]
+            starts = [1 + k * total // len(own) for k in range(len(own))]
+            own = [
+                x.model_copy(update={"desde": s, "hasta": e - 1})
+                for x, s, e in zip(own, starts, [*starts[1:], total + 1], strict=True)
+            ]
+        out += own
+    return out
+
+
 class VideoScriptBuilder:
     def __init__(self, config: VideoConfig, templates: TemplateLoader | None = None) -> None:
         self.config = config
@@ -73,19 +113,7 @@ class VideoScriptBuilder:
             ("video/problemas/momentos_cobertura", paquete.momentos),
         ):
             problems += self._coverage(label, items, counts)
-        for i, b in enumerate(paquete.bloques, start=1):
-            if b.acto not in counts:
-                continue
-            tokens = self._block_tokens(b, narrative)
-            taken: set[int] = set()
-            for phrase in b.enfasis:
-                found = find_phrase(tokens, phrase, taken)
-                if found is None:
-                    problems.append(
-                        f("video/problemas/enfasis", bloque=i, acto=b.acto, texto=phrase)
-                    )
-                else:
-                    taken.update(range(found[0], found[1] + 1))
+        # Spec-930: un énfasis mal copiado no es un problema; `build` saltea esa marca.
         total = sum(counts.values())
         # Spec-650/750: los momentos según el largo del relato.
         rango = self.config.biblia.para(structure_of_acts(narrative)).momentos
@@ -165,6 +193,61 @@ class VideoScriptBuilder:
     def _block_tokens(block, narrative: NarrativeActs) -> list[str]:
         paragraphs = narrative.paragraphs(block.acto)[block.desde - 1 : block.hasta]
         return [w for p in paragraphs for w in words_of(p)]
+
+    # ── Arreglo sin IA (Spec-930) ────────────────────────────────────────────
+
+    def repair(
+        self, paquete: PaqueteIA, narrative: NarrativeActs, *, last: bool = False
+    ) -> PaqueteIA | None:
+        """El paquete con los rangos acomodados para que cada párrafo quede en un solo bloque y
+        en un solo momento. None si conviene volver a pedirlo: a un acto le falta todo, o un
+        prompt pide algo que no puede salir en pantalla. En el `last` intento, a ese prompt se le
+        saca la parte que lo pide, lo mal numerado se reparte por orden y a un acto vacío se lo
+        completa. Lo demás (un momento de
+        más, un texto largo) se ve y se cambia en la página."""
+        counts = {n: len(narrative.paragraphs(n)) for n in narrative.numbers()}
+        bloques = list(paquete.bloques)
+        momentos = list(paquete.momentos)
+        if last:
+            momentos = [self._clean_moment(m) for m in momentos]
+            momentos = _spread(momentos, counts)
+            bloques = _spread(bloques, counts)
+            bloques += [
+                BloqueIA(acto=n, desde=1, hasta=t, indicacion="", enfasis=[], pausa="larga")
+                for n, t in counts.items()
+                if t and not any(b.acto == n for b in bloques)
+            ]
+            # Un acto sin ninguna imagen toma la del acto más cercano: se cambia en la página.
+            momentos += [
+                min(momentos, key=lambda m: abs(m.acto - n)).model_copy(
+                    update={"acto": n, "desde": 1, "hasta": t}
+                )
+                for n, t in counts.items()
+                if t and momentos and not any(m.acto == n for m in momentos)
+            ]
+        if any(self._forbidden(f"{m.prompt_imagen} {m.prompt_movimiento}") for m in momentos):
+            return None
+        bloques, momentos = _cover(bloques, counts), _cover(momentos, counts)
+        if bloques is None or momentos is None:
+            return None
+        return paquete.model_copy(update={"bloques": bloques, "momentos": momentos})
+
+    def _clean_moment(self, m: MomentoIA) -> MomentoIA:
+        """El momento sin las partes de sus prompts (entre comas o puntos) que piden a alguien.
+        Si no queda nada, va el lugar."""
+
+        def clean(prompt: str) -> str:
+            if not self._forbidden(prompt):
+                return prompt
+            parts = re.split(r"(?<=[,.;])\s+", prompt)
+            return " ".join(p for p in parts if not self._forbidden(p)).strip(" ,;") or m.lugar
+
+        return m.model_copy(
+            update={
+                "prompt_imagen": clean(m.prompt_imagen),
+                "prompt_movimiento": clean(m.prompt_movimiento),
+            }
+        )
 
     # ── Armado ───────────────────────────────────────────────────────────────
 

@@ -7,7 +7,7 @@
 import { Request, Response } from "express";
 import axios from "axios";
 import { renderPage } from "../utils/render";
-import { splitActs } from "../utils/actos";
+import { parrafosDe, splitActs } from "../utils/actos";
 import { Situacion, Trabajo } from "../utils/situacion";
 import { getReadingSettings, getRelatosForStory, getStoryById, getVideoScript, Relato } from "../services/story.service";
 
@@ -67,7 +67,7 @@ export async function videoPage(req: Request, res: Response): Promise<unknown> {
     const actos = splitActs(relato.content).map((a) => ({
       number: a.number,
       name: a.name,
-      parrafos: a.text.split(/\n[ \t]*\n+/).map((p) => p.trim()).filter(Boolean),
+      parrafos: parrafosDe(a.text),
     }));
     const lectura = await getReadingSettings(actos.length, relato.structure); // Spec-650/750: según el largo
     const calabaza = await getCalabaza(narrativeId);

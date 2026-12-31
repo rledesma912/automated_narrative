@@ -1,5 +1,6 @@
 """Spec-610 T2.3: chequeos y armado del paquete, sin LLM."""
 
+import random
 import uuid
 
 from src.application.services import narrative_acts
@@ -93,11 +94,79 @@ def test_un_acto_que_no_existe():
     assert "Hay un bloque o un momento en el acto 9, que el relato no tiene." in problems
 
 
-def test_un_enfasis_que_no_esta_en_el_bloque():
+def test_un_enfasis_mal_copiado_se_saltea():
     bloques = _bloques()
     bloques[1] = bloques[1].model_copy(update={"enfasis": ["siluetas"]})  # está en otro bloque
-    problems = _builder().check(_paquete(bloques=bloques), ACTS)
-    assert problems == ["En el bloque 2 (acto 2), «siluetas» no está tal cual en el texto."]
+    paquete = _paquete(bloques=bloques)
+    assert _builder().check(paquete, ACTS) == []  # Spec-930: antes tiraba el paquete entero
+    script = _builder().build(paquete, ACTS, uuid.uuid4(), CONTENT)
+    assert script.bloques[1].marcas == []
+    assert [m.texto for m in script.bloques[0].marcas] == ["Nunca"]
+
+
+def test_acomodar_los_rangos_sin_la_ia():
+    """Spec-930: huecos, pisadas, párrafos y actos que no existen."""
+    bloques = _bloques()[:2] + [
+        BloqueIA(acto=0, desde=1, hasta=1, indicacion="", enfasis=[], pausa="corta")
+    ]
+    momentos = [_momento(1, 2, 2), _momento(2, 1, 2), _momento(2, 1, 1), _momento(2, 2, 9)]
+    roto = _paquete(bloques=bloques, momentos=momentos, intro="palabra " * 50)
+    arreglado = _builder().repair(roto, ACTS)
+    assert [(b.acto, b.desde, b.hasta) for b in arreglado.bloques] == [(1, 1, 2), (2, 1, 3)]
+    assert [(m.acto, m.desde, m.hasta) for m in arreglado.momentos] == [
+        (1, 1, 2), (2, 1, 1), (2, 2, 2), (2, 3, 3),
+    ]  # fmt: skip
+    assert _builder().build(arreglado, ACTS, uuid.uuid4(), CONTENT).bloques
+
+
+def test_lo_que_no_se_puede_acomodar():
+    sin_acto_2 = _paquete(bloques=_bloques()[:1])
+    persona = _paquete(momentos=[*_momentos()[:4], _momento(2, 3, 3, prompt_imagen="A man")])
+    assert _builder().repair(sin_acto_2, ACTS) is None
+    assert _builder().repair(persona, ACTS) is None
+    # En el último intento, lo que se puede sacar se saca.
+    assert _builder().repair(sin_acto_2, ACTS, last=True).bloques[-1].hasta == 3
+    prompt = "A dark forest, a man standing by the road, thin mist. No people."
+    persona = _paquete(momentos=[*_momentos()[:4], _momento(2, 3, 3, prompt_imagen=prompt)])
+    limpio = _builder().repair(persona, ACTS, last=True).momentos[-1]
+    assert limpio.prompt_imagen == "A dark forest, thin mist. No people."
+    solo = _paquete(momentos=[*_momentos()[:4], _momento(2, 3, 3, prompt_imagen="A man")])
+    assert _builder().repair(solo, ACTS, last=True).momentos[-1].prompt_imagen == "ruta"
+    # Sin imágenes en el acto 2, o con los párrafos numerados de corrido, también.
+    prestado = _builder().repair(_paquete(momentos=_momentos()[:2]), ACTS, last=True).momentos
+    assert [(m.acto, m.desde, m.hasta) for m in prestado] == [(1, 1, 1), (1, 2, 2), (2, 1, 3)]
+    corrido = _paquete(momentos=[*_momentos()[:2], _momento(2, 6, 7), _momento(2, 4, 5)])
+    assert _builder().repair(corrido, ACTS) is None
+    repartido = _builder().repair(corrido, ACTS, last=True).momentos
+    assert [(m.acto, m.desde, m.hasta) for m in repartido[2:]] == [(2, 1, 1), (2, 2, 3)]
+    assert _builder().repair(_paquete(momentos=[]), ACTS, last=True) is None
+
+
+def test_cualquier_respuesta_con_alguna_imagen_termina_en_un_paquete():
+    """Spec-930: rangos al azar, actos que no existen, personas en los prompts."""
+    rnd = random.Random(930)
+    builder = _builder()
+    acts = narrative_acts.split(CONTENT)
+    acts.structure = "corto"  # si no, relee la config en cada vuelta
+    for _ in range(500):
+
+        def rango():
+            return dict(acto=rnd.randint(0, 3), desde=rnd.randint(-1, 9), hasta=rnd.randint(-1, 9))
+
+        momentos = [
+            _momento(**rango(), prompt_imagen=rnd.choice(["A road", "A man", "Mist, a face"]))
+            for _ in range(rnd.randint(1, 9))
+        ]
+        bloques = [
+            BloqueIA(**rango(), indicacion="", enfasis=["nada"], pausa="corta")
+            for _ in range(rnd.randint(0, 9))
+        ]
+        paquete = builder.repair(_paquete(momentos=momentos, bloques=bloques), acts, last=True)
+        if paquete is None:  # ninguna imagen en un acto que exista
+            assert not any(m.acto in (1, 2) for m in momentos)
+            continue
+        assert not [p for p in builder.check(paquete, acts) if "momentos: tienen" not in p]
+        assert builder.build(paquete, acts, uuid.uuid4(), CONTENT).momentos
 
 
 def test_pocos_momentos_para_un_relato_largo():

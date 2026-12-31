@@ -147,7 +147,7 @@ test("si cambian los párrafos de un acto, avisa; volver a empezar lo deja al d�
   const actual = await (await request.get(`/api/v1/generated-narratives/${narrativeId}/text`)).json();
   const acto1 = actual.text.split(/^## Acto \d+\s*$/m)[1].trim();
   await request.put(`/api/v1/generated-narratives/${narrativeId}/acts/1`, {
-    data: { text: `${acto1}\n\nUn párrafo nuevo que agregué.` },
+    data: { text: `${acto1}\n\nUn párrafo nuevo que agregué.`, base: acto1 },
   });
 
   await page.reload();

@@ -11,6 +11,13 @@ from dataclasses import dataclass, field
 
 _ACT_HEADER = re.compile(r"^## Acto (\d+)[ \t]*$", re.M)
 _BLANK_LINES = re.compile(r"\n[ \t]*\n(?:[ \t]*\n)*")
+# Spec-930: a veces la IA separa los párrafos con un solo salto. Un salto simple es párrafo
+# nuevo si lo de antes cerró la oración, si lo que sigue es un diálogo o si alguna de las dos
+# líneas es un separador («***»). Lo mismo hace `parrafosDe` (frontend/src/utils/actos.ts);
+# los casos compartidos están en tests/fixtures/video/parrafos_casos.json.
+_CLOSED = re.compile(r"[.?!…:][\"'»”’)\]*_]*$")
+_DIALOGUE = re.compile(r"^[-–—]")
+_LETTER = re.compile(r"[^\W_]")
 
 
 @dataclass
@@ -31,15 +38,29 @@ class NarrativeActs:
 
 def normalize(text: str) -> str:
     """Saltos de línea de Unix, sin espacios al final de cada línea y una sola línea
-    en blanco entre párrafos."""
+    en blanco entre párrafos, también entre los que venían pegados."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = "\n".join(line.rstrip() for line in text.split("\n"))
-    return _BLANK_LINES.sub("\n\n", text).strip()
+    lines = [line.rstrip() for line in text.split("\n")]
+    out = lines[:1]
+    for before, line in zip(lines, lines[1:], strict=False):
+        if before.strip() and line.strip() and _starts_paragraph(before, line):
+            out.append("")
+        out.append(line)
+    return _BLANK_LINES.sub("\n\n", "\n".join(out)).strip()
+
+
+def _starts_paragraph(before: str, line: str) -> bool:
+    return bool(
+        _CLOSED.search(before)
+        or _DIALOGUE.match(line.strip())
+        or not _LETTER.search(before)
+        or not _LETTER.search(line)
+    )
 
 
 def paragraphs(text: str) -> list[str]:
-    """Los párrafos de un texto (separados por al menos una línea en blanco)."""
-    return [p for p in normalize(text).split("\n\n") if p]
+    """Los párrafos de un texto (separados por una línea en blanco, o pegados: ver `normalize`)."""
+    return [p.strip() for p in normalize(text).split("\n\n") if p.strip()]
 
 
 def split(content: str) -> NarrativeActs:
