@@ -67,6 +67,28 @@ export interface ActoDelRelato {
   text: string;
 }
 
+/**
+ * Spec-930: los párrafos de un acto, con la misma regla que el Core (`narrative_acts.normalize`):
+ * una línea en blanco, o un salto simple si lo de antes cerró la oración, si sigue un diálogo o si
+ * alguna de las dos líneas es un separador. Casos compartidos: tests/fixtures/video/parrafos_casos.json.
+ */
+export function parrafosDe(texto: string): string[] {
+  const cerrada = /[.?!…:]["'»”’)\]*_]*$/;
+  const letra = /[\p{L}\p{N}]/u;
+  const parrafos: string[] = [];
+  let antes = "";
+  for (const cruda of (texto || "").replace(/\r\n?/g, "\n").split("\n")) {
+    const linea = cruda.trimEnd();
+    const nuevo = !antes.trim() || cerrada.test(antes) || /^[-–—]/.test(linea.trim()) || !letra.test(antes) || !letra.test(linea);
+    if (linea.trim()) {
+      if (nuevo) parrafos.push(linea);
+      else parrafos[parrafos.length - 1] += `\n${linea}`;
+    }
+    antes = linea;
+  }
+  return parrafos.map((p) => p.trim());
+}
+
 export function splitActs(content: string): ActoDelRelato[] {
   const parts = (content || "").split(/^## Acto (\d+)[ \t]*$/m);
   const raw: { number: number; text: string }[] = [];

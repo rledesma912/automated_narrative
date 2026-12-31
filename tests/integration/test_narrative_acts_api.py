@@ -1,11 +1,13 @@
 """Spec-610 T1.2: PUT /generated-narratives/{id}/acts/{n} (corregir el relato en la web)."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
 import httpx
 import pytest
 
+from src.application.services import narrative_acts
 from src.config import settings
 from src.domain.jobs import Job, JobKind
 from src.domain.models import GeneratedNarrative
@@ -51,11 +53,21 @@ def _url(narrative_id, number) -> str:
     return f"/api/v1/generated-narratives/{narrative_id}/acts/{number}"
 
 
+async def _base(narrative_id, number) -> str:
+    """Lo guardado de un acto: lo que la página manda como `base` (Spec-930)."""
+    saved = await SQLGeneratedNarrativeRepository().get_by_id(narrative_id)
+    return narrative_acts.split(saved.content).acts[number]
+
+
 async def test_corrige_un_acto_y_no_toca_los_demas(client):
     narrative = await _narrative(client)
 
     resp = await client.put(
-        _url(narrative.id, 2), json={"text": "Bajé a mirar el motor.\r\n\r\n\r\nNo vi nada.  "}
+        _url(narrative.id, 2),
+        json={
+            "text": "Bajé a mirar el motor.\r\n\r\n\r\nNo vi nada.  ",
+            "base": await _base(narrative.id, 2),
+        },
     )
 
     assert resp.status_code == 200, resp.text
@@ -78,7 +90,10 @@ async def test_el_control_de_repeticion_mira_lo_corregido(client):
     antes = await client.get(f"/api/v1/generated-narratives/{narrative.id}/repetition")
     assert antes.json()["acts"][1]["cliches"]
 
-    await client.put(_url(narrative.id, 2), json={"text": "Bajé a mirar el motor."})
+    await client.put(
+        _url(narrative.id, 2),
+        json={"text": "Bajé a mirar el motor.", "base": await _base(narrative.id, 2)},
+    )
 
     despues = await client.get(f"/api/v1/generated-narratives/{narrative.id}/repetition")
     assert despues.json()["acts"][1]["cliches"] == []
@@ -114,7 +129,7 @@ async def test_con_la_ia_trabajando_en_la_historia(client):
         Job(story_id=narrative.story_template_id, kind=JobKind.REGENERATE_VOZ)
     )
 
-    resp = await client.put(_url(narrative.id, 1), json={"text": "Algo."})
+    resp = await client.put(_url(narrative.id, 1), json={"text": "Algo.", "base": "x"})
 
     assert resp.status_code == 409
     assert resp.headers["x-job-id"] == str(job.id)
@@ -141,3 +156,31 @@ async def test_el_episodio_del_relato_corto_dura_menos(client):
     assert largo["episodio_minutos"] == {"desde": 12, "hasta": 17}
     raro = (await client.get("/api/v1/video/lectura?actos=4")).json()
     assert raro["estructura"] == "medio"
+
+
+async def test_no_pisa_un_acto_que_no_es_el_que_la_pagina_tenia(client):
+    """Spec-930: dos relatos quedaron con el texto de otro. Si `base` no es lo guardado, no."""
+    narrative = await _narrative(client)
+    antes = (await SQLGeneratedNarrativeRepository().get_by_id(narrative.id)).content
+
+    de_otro = await client.put(
+        _url(narrative.id, 1), json={"text": "De otro relato.", "base": "El otro relato."}
+    )
+    sin_base = await client.put(_url(narrative.id, 1), json={"text": "Página vieja."})
+
+    assert (de_otro.status_code, sin_base.status_code) == (412, 422)
+    assert "recargá" in de_otro.json()["detail"] and "recargá" in sin_base.json()["detail"]
+    assert (await SQLGeneratedNarrativeRepository().get_by_id(narrative.id)).content == antes
+
+
+async def test_dos_actos_guardados_a_la_vez_quedan_los_dos(client):
+    narrative = await _narrative(client)
+    pedidos = [
+        client.put(
+            _url(narrative.id, n),
+            json={"text": f"Nuevo {n}.", "base": await _base(narrative.id, n)},
+        )
+        for n in (1, 2)
+    ]
+    assert [r.status_code for r in await asyncio.gather(*pedidos)] == [200, 200]
+    assert [await _base(narrative.id, n) for n in (1, 2)] == ["Nuevo 1.", "Nuevo 2."]

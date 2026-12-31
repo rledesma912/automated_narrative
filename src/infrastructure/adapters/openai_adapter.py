@@ -132,8 +132,9 @@ def _drop(value, node: dict, defs: dict):
 
 def _status_cause(e: openai.APIStatusError) -> str:
     """Causa de un error HTTP de la API, para el mensaje de `LLMUnavailableError`."""
-    if getattr(e, "code", None) == "insufficient_quota" or e.status_code == 402:
-        # Sin saldo: OpenAI lo manda como 429 `insufficient_quota`; no es «saturada».
+    if "insufficient_quota" in (e.code, e.type) or e.status_code == 402:
+        # Sin saldo, o la cuenta llegó a su tope de gasto (code `organization_spend_limit_exceeded`,
+        # Spec-930): OpenAI lo manda como 429; no es «saturada».
         return "credito"
     if e.status_code in (401, 403):
         return "clave"

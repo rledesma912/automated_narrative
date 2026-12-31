@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 
+from src.application.services import narrative_acts
 from src.config import settings
 from src.domain.models import GeneratedNarrative
 from src.infrastructure.adapters import MockLLMAdapter
@@ -57,6 +58,12 @@ async def _wait_job(client, job_id: str) -> dict:
             return job
         await asyncio.sleep(0.05)
     raise AssertionError("el job no terminó")
+
+
+async def _base(narrative_id, number) -> str:
+    """Lo guardado de un acto: lo que la página manda como `base` (Spec-930)."""
+    saved = await SQLGeneratedNarrativeRepository().get_by_id(narrative_id)
+    return narrative_acts.split(saved.content).acts[number]
 
 
 async def test_armar_el_paquete_y_leerlo(client):
@@ -111,12 +118,16 @@ async def test_estado_frente_al_relato_corregido(client):
 
     await client.put(
         f"/api/v1/generated-narratives/{narrative.id}/acts/2",
-        json={"text": "Párrafo 1 corregido.\n\nPárrafo 2.\n\nPárrafo 3."},
+        json={
+            "text": "Párrafo 1 corregido.\n\nPárrafo 2.\n\nPárrafo 3.",
+            "base": await _base(narrative.id, 2),
+        },
     )
     assert (await client.get(_url(narrative))).json()["estado"]["estado"] == "cambio_el_texto"
 
     await client.put(
-        f"/api/v1/generated-narratives/{narrative.id}/acts/2", json={"text": "Uno solo."}
+        f"/api/v1/generated-narratives/{narrative.id}/acts/2",
+        json={"text": "Uno solo.", "base": await _base(narrative.id, 2)},
     )
     body = (await client.get(_url(narrative))).json()
     assert body["estado"] == {"estado": "cambiaron_parrafos", "actos": [2]}
@@ -154,7 +165,10 @@ async def test_marcas_que_se_pierden_al_corregir(client):
     await client.put(_url(narrative, "/blocks/1"), json={"marcas": [[2, 3]]})  # «del acto»
     await client.put(
         f"/api/v1/generated-narratives/{narrative.id}/acts/1",
-        json={"text": "Otro texto.\n\nPárrafo 2 del acto 1.\n\nPárrafo 3 del acto 1."},
+        json={
+            "text": "Otro texto.\n\nPárrafo 2 del acto 1.\n\nPárrafo 3 del acto 1.",
+            "base": await _base(narrative.id, 1),
+        },
     )
     body = (await client.get(_url(narrative))).json()
     assert body["bloques"][0]["marcas"] == []
@@ -226,7 +240,10 @@ async def test_pdf_del_guion(client):
     await client.put(_url(narrative, "/reader"), json={"lector": "Yael"})
     await client.put(
         f"/api/v1/generated-narratives/{narrative.id}/acts/1",
-        json={"text": "Párrafo 1 del acto 1, ¿qué? «Sí» — fin…\n\nPárrafo 2.\n\nPárrafo 3."},
+        json={
+            "text": "Párrafo 1 del acto 1, ¿qué? «Sí» — fin…\n\nPárrafo 2.\n\nPárrafo 3.",
+            "base": await _base(narrative.id, 1),
+        },
     )
 
     resp = await client.get(_url(narrative, "/guion.pdf"))
@@ -259,7 +276,10 @@ async def test_pdf_del_mapa(client):
 
 async def test_los_pdf_no_se_bajan_si_cambiaron_los_parrafos(client):
     narrative = await _armado(client)
-    await client.put(f"/api/v1/generated-narratives/{narrative.id}/acts/2", json={"text": "Uno."})
+    await client.put(
+        f"/api/v1/generated-narratives/{narrative.id}/acts/2",
+        json={"text": "Uno.", "base": await _base(narrative.id, 2)},
+    )
 
     for nombre in ("guion.pdf", "mapa.pdf"):
         resp = await client.get(_url(narrative, f"/{nombre}"))

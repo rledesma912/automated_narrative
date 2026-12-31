@@ -1,0 +1,53 @@
+[
+  {
+    "texto": "Uno.\n\nDos.",
+    "parrafos": [
+      "Uno.",
+      "Dos."
+    ]
+  },
+  {
+    "texto": "Uno.\nDos.\r\nTres.",
+    "parrafos": [
+      "Uno.",
+      "Dos.",
+      "Tres."
+    ]
+  },
+  {
+    "texto": "Una línea\nque sigue.\n\nOtro.",
+    "parrafos": [
+      "Una línea\nque sigue.",
+      "Otro."
+    ]
+  },
+  {
+    "texto": "Le dije:\n—Vení\n—No voy",
+    "parrafos": [
+      "Le dije:",
+      "—Vení",
+      "—No voy"
+    ]
+  },
+  {
+    "texto": "¿Quién era?»\nNadie  \n \n\n…y se fue!)\n Después nada",
+    "parrafos": [
+      "¿Quién era?»",
+      "Nadie",
+      "…y se fue!)",
+      "Después nada"
+    ]
+  },
+  {
+    "texto": "Uno\n***\nDos",
+    "parrafos": [
+      "Uno",
+      "***",
+      "Dos"
+    ]
+  },
+  {
+    "texto": "  ",
+    "parrafos": []
+  }
+]

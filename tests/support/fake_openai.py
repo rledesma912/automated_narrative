@@ -47,7 +47,9 @@ def completion(
     )
 
 
-def status_error(status: int, *, code: str | None = None, text: str = "x") -> openai.APIStatusError:
+def status_error(
+    status: int, *, code: str | None = None, type_: str | None = None, text: str = "x"
+) -> openai.APIStatusError:
     """El error que arma el SDK para un HTTP `status` (con el `error.code` del cuerpo)."""
     request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
     response = httpx.Response(status, request=request)
@@ -60,7 +62,7 @@ def status_error(status: int, *, code: str | None = None, text: str = "x") -> op
     cls = classes.get(
         status, openai.InternalServerError if status >= 500 else openai.APIStatusError
     )
-    return cls(text, response=response, body={"message": text, "code": code, "type": code})
+    return cls(text, response=response, body={"message": text, "code": code, "type": type_ or code})
 
 
 def connection_error() -> openai.APIConnectionError:

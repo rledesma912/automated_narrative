@@ -8,14 +8,14 @@
  */
 const estimate = locals.estimateLabels ? locals.estimateLabels.regenerate_voz : '';
 %>
-<div class="max-w-6xl mx-auto flex flex-col gap-6" data-corregir data-story-id="<%= story.id %>" data-narrative-id="<%= relato.id %>">
+<div class="max-w-6xl mx-auto flex flex-col gap-6" hx-history="false" data-corregir data-story-id="<%= story.id %>" data-narrative-id="<%= relato.id %>">
   <%- include('../partials/ia_apagada', { x: Object.assign({}, story, { story_id: story.id }) }) %>
   <div class="flex flex-col gap-2">
     <a href="/historia/<%= story.id %>/relatos" class="text-sm text-forge-muted hover:text-forge-accent flex items-center gap-2 w-fit">
       <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver a los relatos
     </a>
     <h2 class="heading-forge-lg">Corregir el relato</h2>
-    <p class="pista-forge"><i data-lucide="info"></i><span><%= relato.title || story.title %>. Lo que cambies se guarda solo y es lo que se lee en el video.</span></p>
+    <p class="pista-forge"><i data-lucide="info"></i><span><%= relato.title || story.title %>. Cuando termines, tocá «Guardar los cambios»: es lo que se lee en el video.</span></p>
   </div>
 
   <section class="card-forge !p-5 flex flex-col gap-2" aria-label="Duración del episodio" data-duracion>
@@ -51,7 +51,11 @@ const estimate = locals.estimateLabels ? locals.estimateLabels.regenerate_voz : 
             <p class="nota-forge nota-forge--info"><i data-lucide="history" class="nota-forge__icono"></i><span>Este acto se escribió antes de que regeneraras un acto anterior: puede no seguir los cambios.</span></p>
           <% } %>
           <label class="sr-only" for="acto-texto-<%= acto.number %>">Texto del acto <%= acto.number %></label>
-          <textarea id="acto-texto-<%= acto.number %>" class="prose-forge w-full min-h-[26rem] rounded-lg border border-forge-border bg-forge-bg px-4 py-3 resize-y" spellcheck="true" data-acto-texto="<%= acto.number %>"><%= acto.text %></textarea>
+          <textarea id="acto-texto-<%= acto.number %>" class="prose-forge w-full min-h-[26rem] rounded-lg border border-forge-border bg-forge-bg px-4 py-3 resize-y" spellcheck="true" autocomplete="off" data-acto-texto="<%= acto.number %>"><%= acto.text %></textarea>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" class="btn-forge-sm" data-guardar disabled><i data-lucide="save" class="w-4 h-4"></i> Guardar los cambios</button>
+            <span class="chip-forge chip-forge--parcial hidden" data-sin-guardar>Hay cambios sin guardar</span>
+          </div>
           <div class="flex flex-wrap justify-between gap-2 pt-3 border-t border-forge-border">
             <% const prev = actos[i - 1]; const next = actos[i + 1]; %>
             <% if (prev) { %><button type="button" class="btn-forge-outline-sm" data-acto-tab="<%= prev.number %>"><i data-lucide="arrow-left" class="w-4 h-4"></i> <%= prev.name %></button><% } else { %><span></span><% } %>
