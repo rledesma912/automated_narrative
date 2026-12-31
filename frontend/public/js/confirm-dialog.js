@@ -5,8 +5,10 @@
  * <dialog id="forge-confirm"> del layout (partials/confirm_dialog.ejs): foco en
  * «Cancelar», `Esc` cancela y al cerrar el foco vuelve a donde estaba. Spec-660:
  * `icon` = "aviso" (por defecto) | "escribir" | "borrar"; `note` = una nota de info
- * debajo del mensaje (sin `note`, no se ve). Todo
- * `hx-confirm` de HTMX pasa por acá (evento `htmx:confirm`).
+ * debajo del mensaje (sin `note`, no se ve). Spec-940: `typeName` = el nombre de lo que se
+ * borra; hay que escribirlo para que el botón se prenda (como en GitHub). Todo
+ * `hx-confirm` de HTMX pasa por acá (evento `htmx:confirm`); con `data-confirmar-nombre`, pide
+ * el nombre.
  */
 (function (root, factory) {
   const api = factory();
@@ -25,8 +27,15 @@
     return (e && e.detail) > 1;
   }
 
+  /** Mayúsculas, acentos y espacios de más no cuentan: importa que se leyó qué se borra. */
+  function sameName(a, b) {
+    const plain = (s) =>
+      String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    return plain(a) === plain(b);
+  }
+
   /** Llena el diálogo; sin `icon` ni `note` queda como siempre. */
-  function paint(dialog, { title = "¿Seguro?", message = "", confirmLabel = "Confirmar", icon, note } = {}) {
+  function paint(dialog, { title = "¿Seguro?", message = "", confirmLabel = "Confirmar", icon, note, typeName } = {}) {
     dialog.querySelector("[data-confirm-titulo]").textContent = title;
     dialog.querySelector("[data-confirm-mensaje]").textContent = message;
     dialog.querySelector("[data-confirm-aceptar]").textContent = confirmLabel;
@@ -39,6 +48,15 @@
       nota.hidden = !note;
       dialog.querySelector("[data-confirm-nota-texto]").textContent = note || "";
     }
+    const accept = dialog.querySelector("[data-confirm-aceptar]");
+    accept.disabled = !!typeName;
+    accept.className = typeName ? "btn-forge-danger" : "btn-forge-sm";
+    const campo = dialog.querySelector("[data-confirm-nombre]");
+    if (campo) {
+      campo.hidden = !typeName;
+      dialog.querySelector("[data-confirm-nombre-texto]").textContent = typeName || "";
+      dialog.querySelector("[data-confirm-nombre-input]").value = "";
+    }
   }
 
   function ask(options = {}) {
@@ -46,11 +64,15 @@
     if (!dialog || typeof dialog.showModal !== "function") return Promise.resolve(false);
     const previous = document.activeElement;
     paint(dialog, options);
+    const accept = dialog.querySelector("[data-confirm-aceptar]");
+    const input = dialog.querySelector("[data-confirm-nombre-input]");
 
     return new Promise((resolve) => {
       function done(ok) {
         dialog.removeEventListener("click", onClick);
         dialog.removeEventListener("cancel", onCancel);
+        input.removeEventListener("input", onInput);
+        input.removeEventListener("keydown", onKey);
         if (dialog.open) dialog.close();
         if (previous && typeof previous.focus === "function") previous.focus();
         resolve(ok);
@@ -64,10 +86,20 @@
         e.preventDefault(); // Esc: se cierra por done(), no por el navegador
         done(false);
       }
+      function onInput() {
+        accept.disabled = !sameName(input.value, options.typeName);
+      }
+      function onKey(e) {
+        if (e.key === "Enter" && !accept.disabled) done(true);
+      }
       dialog.addEventListener("click", onClick);
       dialog.addEventListener("cancel", onCancel);
+      if (options.typeName) {
+        input.addEventListener("input", onInput);
+        input.addEventListener("keydown", onKey);
+      }
       dialog.showModal();
-      dialog.querySelector("[data-confirm-cancelar]").focus();
+      (options.typeName ? input : dialog.querySelector("[data-confirm-cancelar]")).focus();
     });
   }
 
@@ -77,11 +109,15 @@
       e.preventDefault();
       const elt = e.detail.elt || {};
       const data = elt.dataset || {};
-      ask({ title: data.confirmarTitulo, message: e.detail.question, confirmLabel: data.confirmarLabel }).then(
-        (ok) => ok && e.detail.issueRequest(true),
-      );
+      ask({
+        title: data.confirmarTitulo,
+        message: e.detail.question,
+        confirmLabel: data.confirmarLabel,
+        icon: data.confirmarNombre ? "borrar" : undefined,
+        typeName: data.confirmarNombre,
+      }).then((ok) => ok && e.detail.issueRequest(true));
     });
   }
 
-  return { ask, paint, isRepeatClick };
+  return { ask, paint, isRepeatClick, sameName };
 });

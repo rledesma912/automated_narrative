@@ -3,7 +3,7 @@ import { homePage } from "../controllers/home.controller";
 import { galleryPage } from "../controllers/gallery.controller";
 import { debugPage } from "../controllers/debug.controller";
 import { streamingRoomPage } from "../controllers/stream.controller";
-import { historiaRedirect, generarDesdeHistoria, deleteStoryHandler, confirmDeleteModal } from "../controllers/historia.controller";
+import { historiaRedirect, generarDesdeHistoria, deleteStoryHandler } from "../controllers/historia.controller";
 import { relatosPage, regenerarActoAction, relatoPanelFragment, corregirRelatoPage } from "../controllers/relatos.controller";
 import { loadEstimates } from "../middleware/estimates.middleware";
 import { nuevoPage, asistentePage, fragmentoAsistente } from "../controllers/asistente.controller";
@@ -41,9 +41,6 @@ router.get("/generar/stream/:storyId",      loadEstimates, streamingRoomPage);
 router.get("/historia/:storyId",            historiaRedirect);
 router.post("/historia/:storyId/generar",   generarDesdeHistoria);
 router.delete("/internal/historia/:storyId",          deleteStoryHandler);
-
-// Modales de confirmación (HTMX)
-router.get("/modales/confirmar-borrar/:storyId", confirmDeleteModal);
 
 // Nueva ruta de relatos (Spec-235)
 router.get("/historia/:storyId/relatos", loadEstimates, relatosPage);
