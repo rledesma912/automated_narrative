@@ -1,0 +1,80 @@
+<%
+/*
+ * Spec-980: una idea por dentro, en el diálogo de /ideas. Variables: idea, preguntas, topes,
+ * pistas {parecidas [{tipo, id, titulo, palabras}], muy_usado []}, historias [{id, title}].
+ * Los campos [data-campo] se guardan solos (/js/ideas.js).
+ */
+const campo = 'w-full bg-forge-bg border border-forge-border rounded-md px-3 py-2 leading-relaxed focus:outline-none focus:border-forge-accent';
+%>
+<div class="flex flex-col gap-6" data-idea-abierta="<%= idea.id %>">
+  <div class="flex items-center justify-between gap-4">
+    <h3 class="font-serif text-xl">La idea</h3>
+    <button type="button" class="idea-forge__flecha" data-idea-cerrar aria-label="Cerrar" title="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+  </div>
+
+  <% if (idea.story_id) { %>
+    <div class="nota-forge nota-forge--info">
+      <i data-lucide="book-open" class="nota-forge__icono"></i>
+      <span class="flex-1">Ya es un relato: <a href="/asistente/<%= idea.story_id %>/escaleta" class="underline underline-offset-2"><%= idea.story_title %></a></span>
+      <button type="button" class="nota-forge__accion" data-idea-soltar>Volver a la lista</button>
+    </div>
+  <% } %>
+
+  <div>
+    <label for="idea-texto" class="sr-only">La idea</label>
+    <textarea id="idea-texto" rows="3" class="<%= campo %>" data-campo="texto" data-tope="<%= topes.texto %>"><%= idea.texto %></textarea>
+  </div>
+
+  <section class="flex flex-col gap-4">
+    <p class="pista-forge"><i data-lucide="compass"></i><span>Para darle forma. Contestá las que te sirvan.</span></p>
+    <% preguntas.forEach(p => { %>
+      <div>
+        <label for="idea-<%= p.id %>" class="block mb-1 font-medium" data-pregunta="<%= p.id %>"><%= p.texto %></label>
+        <textarea id="idea-<%= p.id %>" rows="2" class="<%= campo %>" data-campo="respuesta:<%= p.id %>" data-tope="<%= topes.respuesta %>"><%= idea.respuestas[p.id] || '' %></textarea>
+      </div>
+    <% }) %>
+  </section>
+
+  <div class="flex flex-col gap-2" data-pistas>
+    <% pistas.parecidas.forEach(p => { %>
+      <div class="nota-forge nota-forge--info" data-parecida>
+        <i data-lucide="copy" class="nota-forge__icono"></i>
+        <span>Se parece a <% if (p.tipo === 'historia') { %><a href="/asistente/<%= p.id %>/direccion" target="_blank" rel="noopener" class="underline underline-offset-2"><%= p.titulo %></a><% } else { %>otra idea, <button type="button" class="underline underline-offset-2 text-left" data-abrir-idea="<%= p.id %>"><%= p.titulo %></button><% } %>. Las dos tienen: <em><%= p.palabras.join(', ') %></em>.</span>
+      </div>
+    <% }) %>
+    <% pistas.muy_usado.forEach(u => { %>
+      <div class="nota-forge nota-forge--warning" data-muy-usado><i data-lucide="repeat" class="nota-forge__icono"></i><span>Esto ya se usó mucho: <%= u %>.</span></div>
+    <% }) %>
+  </div>
+
+  <% if (!idea.story_id) { %>
+    <section class="flex flex-col gap-3 border-t border-forge-border pt-5">
+      <h4 class="font-serif text-lg">La sinopsis</h4>
+      <p class="pista-forge"><i data-lucide="info"></i><span>Copiá la idea, trabajala afuera con la IA que quieras y pegá acá cómo quedó.</span></p>
+      <button type="button" class="btn-forge-outline-sm self-start" data-idea-copiar><i data-lucide="clipboard-copy" class="w-4 h-4"></i><span data-idea-copiar-texto>Copiar la idea</span></button>
+      <label for="idea-sinopsis" class="font-medium">¿Cómo quedó la sinopsis?</label>
+      <textarea id="idea-sinopsis" rows="8" class="<%= campo %>" data-campo="sinopsis" data-tope="<%= topes.sinopsis %>"><%= idea.sinopsis %></textarea>
+      <button type="button" class="btn-forge-sm self-start" data-idea-empezar <%= idea.sinopsis ? '' : 'disabled' %>>Empezar el relato</button>
+    </section>
+
+    <% if (historias.length) { %>
+      <details>
+        <summary class="cursor-pointer text-forge-muted">¿Ya la escribiste por otro lado?</summary>
+        <div class="flex flex-wrap items-center gap-3 mt-3">
+          <label for="idea-historia" class="sr-only">Cuál es la historia</label>
+          <select id="idea-historia" class="<%= campo %> !w-auto max-w-full flex-1 min-w-0" data-idea-historia>
+            <option value="">Elegí la historia</option>
+            <% historias.forEach(h => { %><option value="<%= h.id %>"><%= h.title %></option><% }) %>
+          </select>
+          <button type="button" class="btn-forge-outline-sm" data-idea-enlazar>Ya es un relato</button>
+        </div>
+      </details>
+    <% } %>
+  <% } else if (idea.sinopsis) { %>
+    <details><summary class="cursor-pointer text-forge-muted">La sinopsis con la que empezó</summary><p class="whitespace-pre-line mt-3"><%= idea.sinopsis %></p></details>
+  <% } %>
+
+  <div class="flex justify-end border-t border-forge-border pt-4">
+    <button type="button" class="btn-forge-outline-danger-sm" data-idea-borrar><i data-lucide="trash-2" class="w-4 h-4"></i>Borrar la idea</button>
+  </div>
+</div>

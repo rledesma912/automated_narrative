@@ -1,0 +1,82 @@
+<%
+/*
+ * Spec-980: «Ideas», el anotador. Anotar, ordenar en tres columnas y abrir una para darle forma.
+ * Variables: ideas [{id, texto, respondidas, sinopsis, nivel, story_id, story_title}], preguntas,
+ * niveles [{id, nombre}], topes, sinDatos. Lo maneja /js/ideas.js, que después de cada cambio
+ * pide la página de nuevo y reemplaza [data-ideas-lista].
+ */
+const sueltas = ideas.filter(i => !i.story_id);
+const relatos = ideas.filter(i => i.story_id);
+const vacio = { ya: 'Las que están listas para escribir.', algo: 'Las que prometen, pero les falta.', verde: 'Las recién anotadas.' };
+%>
+<div class="max-w-6xl max-sm:-mx-9 sm:mx-auto flex flex-col gap-6" data-ideas>
+  <div class="flex flex-col gap-2">
+    <h2 class="heading-forge-lg">Ideas</h2>
+    <p class="pista-forge"><i data-lucide="info"></i><span>Anotá lo que se te ocurra, aunque sea una línea. Después la ordenás, le das forma y la convertís en un relato.</span></p>
+  </div>
+
+  <% if (sinDatos) { %>
+    <div class="nota-forge nota-forge--error" role="alert"><i data-lucide="alert-circle" class="nota-forge__icono"></i><span>No pudimos traer las ideas. Están guardadas: recargá la página en un momento.</span></div>
+  <% } else { %>
+    <form class="flex flex-col sm:flex-row gap-3 sm:items-start" data-idea-nueva>
+      <div class="flex-1 min-w-0">
+        <label for="idea-nueva" class="sr-only">¿Qué se te ocurrió?</label>
+        <textarea id="idea-nueva" name="texto" rows="2" data-tope="<%= topes.texto %>" placeholder="¿Qué se te ocurrió?" class="w-full bg-forge-surface border border-forge-border rounded-md px-4 py-3 leading-relaxed focus:outline-none focus:border-forge-accent"></textarea>
+      </div>
+      <button type="submit" class="btn-forge-sm">Guardar</button>
+    </form>
+
+    <div class="flex flex-col gap-6" data-ideas-lista>
+      <div class="grid md:grid-cols-3 gap-4 items-start">
+        <% niveles.forEach(n => { const suyas = sueltas.filter(i => i.nivel === n.id); %>
+          <section class="bg-forge-surface border border-forge-border rounded-md p-3 flex flex-col gap-3 min-w-0" data-nivel="<%= n.id %>" aria-labelledby="nivel-<%= n.id %>">
+            <h3 id="nivel-<%= n.id %>" class="font-serif text-lg"><%= n.nombre %> <span class="text-sm text-forge-muted">(<%= suyas.length %>)</span></h3>
+            <ul class="flex flex-col gap-3 md:min-h-[6rem]" data-columna>
+              <% suyas.forEach((i, pos) => { %>
+                <li class="idea-forge" data-idea="<%= i.id %>" draggable="true">
+                  <button type="button" class="text-left w-full" data-abrir-idea="<%= i.id %>">
+                    <span class="line-clamp-4 whitespace-pre-line break-words"><%= i.texto %></span>
+                  </button>
+                  <span class="flex flex-wrap gap-2">
+                    <% if (i.respondidas) { %><span class="chip-forge" title="Preguntas respondidas"><%= i.respondidas %> de <%= preguntas.length %></span><% } %>
+                    <% if (i.sinopsis) { %><span class="chip-forge chip-forge--info">Con sinopsis</span><% } %>
+                  </span>
+                  <span class="flex items-center gap-1 text-forge-muted">
+                    <select class="idea-forge__nivel" data-mover-nivel aria-label="Pasarla a otra columna">
+                      <% niveles.forEach(o => { %><option value="<%= o.id %>" <%= o.id === n.id ? 'selected' : '' %>><%= o.nombre %></option><% }) %>
+                    </select>
+                    <button type="button" class="idea-forge__flecha" data-mover="-1" aria-label="Subirla" title="Subirla" <%= pos === 0 ? 'disabled' : '' %>><i data-lucide="chevron-up" class="w-5 h-5"></i></button>
+                    <button type="button" class="idea-forge__flecha" data-mover="1" aria-label="Bajarla" title="Bajarla" <%= pos === suyas.length - 1 ? 'disabled' : '' %>><i data-lucide="chevron-down" class="w-5 h-5"></i></button>
+                  </span>
+                </li>
+              <% }) %>
+            </ul>
+            <% if (!suyas.length) { %><p class="text-sm text-forge-muted"><%= vacio[n.id] %></p><% } %>
+          </section>
+        <% }) %>
+      </div>
+
+      <% if (relatos.length) { %>
+        <details data-ya-relatos>
+          <summary class="cursor-pointer font-serif text-lg">Ya son relatos (<%= relatos.length %>)</summary>
+          <ul class="flex flex-col gap-2 mt-3">
+            <% relatos.forEach(i => { %>
+              <li class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-forge-border py-2" data-idea-relato="<%= i.id %>">
+                <button type="button" class="text-left flex-1 min-w-[12rem]" data-abrir-idea="<%= i.id %>"><span class="line-clamp-2 break-words"><%= i.texto %></span></button>
+                <a href="/asistente/<%= i.story_id %>/escaleta" class="text-forge-accent hover:underline underline-offset-4"><%= i.story_title %></a>
+              </li>
+            <% }) %>
+          </ul>
+        </details>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<dialog class="idea-dialogo" data-idea-dialogo aria-label="La idea"></dialog>
+
+<%- include('../asistente/_tope', { topes }) %>
+<%- include('../asistente/_guardado') %>
+<script src="/js/tope.js?v=<%= locals.assetVersion || '' %>" defer></script>
+<script src="/js/guardado.js?v=<%= locals.assetVersion || '' %>" defer></script>
+<script src="/js/ideas.js?v=<%= locals.assetVersion || '' %>" defer></script>

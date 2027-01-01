@@ -105,7 +105,7 @@ describe("El menú y el inicio", () => {
 
   it("dos grupos: el que escribe y el que hace el video", async () => {
     const html = await menu("home");
-    const orden = ["Escribir", "Nuevo relato", "Mis historias", "El video", "Videos", "Miniaturas"].map((t) => html.indexOf(`>${t}<`));
+    const orden = ["Escribir", "Ideas", "Nuevo relato", "Mis historias", "El video", "Videos", "Miniaturas"].map((t) => html.indexOf(`>${t}<`));
     expect(orden.every((x) => x > 0)).toBe(true);
     expect([...orden].sort((a, b) => a - b)).toEqual(orden);
     expect(html).not.toContain("Para el video");

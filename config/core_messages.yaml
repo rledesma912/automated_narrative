@@ -289,3 +289,13 @@ calabaza:
   leeme_v1_intro: "la cortina con el título, el glitch y las tomas que elegiste."
   leeme_v1_outro: "las tomas que elegiste y los ojos que se apagan."
   leeme_extra_intro: "- En «archivos» también va titulo_alfa.mov: el título con transparencia, por si lo querés en su pista."
+
+# Spec-980: «Ideas», el anotador.
+ideas:
+  no_encontrada: "Esa idea ya no está"
+  vacia: "Escribí la idea antes de guardarla"
+  pregunta_desconocida: "Esa pregunta ya no está: recargá la página"
+  respuesta_larga: "Es muy larga: entran hasta {maximo} letras"
+  falta_sinopsis: "Pegá la sinopsis antes de empezar el relato"
+  ya_es_relato: "Esta idea ya es un relato"
+  historia_no_encontrada: "Esa historia ya no está"
