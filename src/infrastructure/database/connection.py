@@ -324,6 +324,23 @@ async def init_db() -> None:
         WHERE tipo IN ('me_gusta', 'no_va') AND navegador != ''
     """)
 
+    # Spec-980: «Ideas», el anotador de las autoras. Si se elimina la historia que salió de
+    # una idea, la idea vuelve a la lista. Tabla nueva: aparece sola al arrancar.
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS idea (
+            id TEXT PRIMARY KEY,
+            texto TEXT NOT NULL,
+            respuestas TEXT NOT NULL DEFAULT '{}',
+            sinopsis TEXT NOT NULL DEFAULT '',
+            nivel TEXT NOT NULL DEFAULT 'verde' CHECK (nivel IN ('ya', 'algo', 'verde')),
+            orden INTEGER NOT NULL DEFAULT 0,
+            story_id TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (story_id) REFERENCES story(id) ON DELETE SET NULL
+        )
+    """)
+
     # Spec-740 Parte B: cada llamada a la IA de un job, con quién respondió de verdad. Tabla
     # nueva: aparece sola al arrancar (sin ALTER). Se borra con la historia o el relato.
     await conn.execute("""

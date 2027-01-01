@@ -208,6 +208,27 @@
   }
   .peer:disabled ~ .opcion-forge__caja { @apply cursor-default; }
 
+  /* ── Ideas, el anotador (Spec-980) ───────────────────────────────────── */
+  .idea-forge {
+    @apply flex flex-col gap-3 rounded-md border border-forge-border bg-forge-bg p-3;
+    @apply hover:border-forge-accent transition-colors md:cursor-grab;
+  }
+  .idea-forge--arrastrada { @apply opacity-40; }
+  .idea-forge__marca { @apply h-1 rounded-full bg-forge-accent; }
+  .idea-forge__nivel {
+    @apply flex-1 min-w-0 rounded-md border border-forge-border bg-forge-surface px-2 py-2 text-sm text-forge-text;
+  }
+  .idea-forge__flecha {
+    @apply inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-md text-forge-muted;
+    @apply hover:text-forge-accent hover:bg-forge-neutral-bg disabled:opacity-30 disabled:cursor-default;
+  }
+  .idea-dialogo {
+    @apply w-full max-w-2xl rounded-md border border-forge-border bg-forge-surface text-forge-text p-5 sm:p-8;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+  .idea-dialogo::backdrop { background: var(--forge-overlay); }
+
   /* ── Confirmación con el tema (Spec-550 H8) ──────────────────────────── */
   .confirm-forge {
     @apply max-w-md w-[calc(100%-2rem)] rounded-md border border-forge-border bg-forge-surface text-forge-text p-8 shadow-2xl;
