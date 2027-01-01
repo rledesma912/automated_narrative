@@ -22,6 +22,7 @@ class StreamEventType(str, Enum):
     JOB_DONE = "job_done"
     JOB_FAILED = "job_failed"
     SNAPSHOT = "snapshot"
+    RESPALDO = "respaldo"  # Spec-990: la copia de cada semana (canal global)
 
 
 class StreamEvent(BaseModel):

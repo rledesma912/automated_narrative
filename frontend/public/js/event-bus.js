@@ -8,6 +8,7 @@
  *   forge:job-started   job     forge:job-progress  job
  *   forge:job-done      job     forge:job-failed    job
  *   forge:jobs-changed  —       (cualquier cambio del estado de jobs)
+ *   forge:respaldo      aviso   (Spec-990: la copia de cada semana)
  *   forge:core-status   { alive: boolean }
  *
  * Los componentes (banda, pie, sidebar, botones) escuchan eventos del DOM y no
@@ -94,6 +95,10 @@
     source.addEventListener("job_progress", onJob("job-progress"));
     source.addEventListener("job_done", onJob("job-done"));
     source.addEventListener("job_failed", onJob("job-failed"));
+    source.addEventListener("respaldo", (e) => {
+      const aviso = parse(e);
+      if (aviso) emit("respaldo", aviso);
+    });
     source.addEventListener("heartbeat", markAlive);
     source.onerror = () => emit("core-status", { alive: false });
   }

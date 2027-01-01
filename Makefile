@@ -1,4 +1,4 @@
-.PHONY: api ui dev-all dev-up dev-down dev-rebuild dev-status dev-logs dev-db install test lint format clean help db db-clean list status export generate init export-yaml deploy deploy-check muneco-install
+.PHONY: api ui dev-all dev-up dev-down dev-rebuild dev-status dev-logs dev-db install test lint format clean help db db-clean list status export generate init export-yaml deploy deploy-check muneco-install respaldo respaldo-lista respaldo-estado respaldo-restaurar respaldo-instalar
 
 # ── Variables y Configuración ─────────────────────────────────────────────────
 
@@ -42,6 +42,8 @@ help:
 	@echo "  Producción (Spec-520: prod cambia solo con make deploy desde main)"
 	@echo "    make deploy-check Valida sin tocar nada (main, limpio, al día, sin jobs)"
 	@echo "    make deploy       Valida, backup de la DB, build de imágenes y verificación"
+	@echo "    make respaldo     Copia de todo ahora (respaldo-lista, respaldo-estado)"
+	@echo "    make respaldo-restaurar FECHA=AAAA-MM-DD   Vuelve el sitio a esa fecha"
 	@echo ""
 	@echo "  Historia (CLI)"
 	@echo "    make list                      Lista todas las historias"
@@ -89,6 +91,25 @@ install:
 # El muñeco 3D de la Calabaza (Spec-910): lo copia a una carpeta fija y dice cómo prenderlo
 muneco-install:
 	@scripts/bash/muneco_install.sh
+
+# ── La copia para volver a una fecha (Spec-990) ───────────────────────────────
+
+RESPALDO = python3 $(HOME)/.local/share/storymaker-respaldo/respaldo.py
+
+respaldo-instalar:
+	@scripts/bash/respaldo_install.sh
+
+respaldo:
+	@$(RESPALDO) hacer || [ $$? -eq 3 ]
+
+respaldo-lista:
+	@$(RESPALDO) lista
+
+respaldo-estado:
+	@$(RESPALDO) estado
+
+respaldo-restaurar:
+	@$(RESPALDO) restaurar $(FECHA) $(ARGS)
 
 # ── Desarrollo ────────────────────────────────────────────────────────────────
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Mira cada hora si pasaron 10 días sin copia (Spec-990)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

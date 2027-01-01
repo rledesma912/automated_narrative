@@ -86,29 +86,36 @@ backup_path="$(python3 scripts/prod_db.py backup "$PROD_DB" \
   "$BACKUP_ROOT/backup_$(date +%F)" "$(date +%H%M)-$commit")" \
   || fail "El backup falló: no se desplegó nada."
 ok "$backup_path"
-# Spec-790 T8.1: las miniaturas (bocetos, piezas y tandas) viven fuera de la DB.
-MINIATURAS_DIR="$(dirname "$PROD_DB")/miniaturas"
-if [[ -d "$MINIATURAS_DIR" ]]; then
-  miniaturas_tar="$(dirname "$backup_path")/miniaturas-pre-deploy-$(date +%H%M)-$commit.tar.gz"
-  tar -czf "$miniaturas_tar" -C "$(dirname "$MINIATURAS_DIR")" miniaturas \
-    || fail "El backup de las miniaturas falló: no se desplegó nada."
-  ok "$miniaturas_tar"
+
+step "6. Build (docker compose build backend frontend)"
+docker compose build backend frontend \
+  || fail "Falló el build: prod sigue como estaba." "Backup: $backup_path"
+
+# Spec-990: la copia entera (base, miniaturas, videos), con la imagen recién construida. Va a la
+# carpeta fija, así el de cada semana usa lo mismo que se acaba de desplegar.
+step "7. Copia de todo"
+RESPALDO="${RESPALDO_CARPETA:-$HOME/.local/share/storymaker-respaldo}"
+if [[ -f "$RESPALDO/respaldo.conf" ]]; then
+  install -m 644 scripts/respaldo/respaldo.py "$RESPALDO/respaldo.py"
+else
+  echo "  ⚠ Falta «make respaldo-instalar»: la copia queda en el disco de los datos."
+  RESPALDO="scripts/respaldo"
 fi
+set +e
+python3 "$RESPALDO/respaldo.py" hacer --motivo antes-de-pase
+code=$?
+set -e
+case $code in
+  0) ok "copia al día" ;;
+  3) echo "  ⚠ La copia se hizo, pero no en el disco de siempre (ver arriba). Se sigue." ;;
+  *) fail "No se pudo hacer la copia: no se desplegó nada." "Backup de la base: $backup_path" ;;
+esac
 
-# Spec-795: el tablero (las entregas; las opiniones ya van en la DB).
-TABLERO_DIR="$(dirname "$PROD_DB")/tablero"
-if [[ -d "$TABLERO_DIR" ]]; then
-  tablero_tar="$(dirname "$backup_path")/tablero-pre-deploy-$(date +%H%M)-$commit.tar.gz"
-  tar -czf "$tablero_tar" -C "$(dirname "$TABLERO_DIR")" tablero \
-    || fail "El backup del tablero falló: no se desplegó nada."
-  ok "$tablero_tar"
-fi
+step "8. Arranque (docker compose up -d backend frontend)"
+docker compose up -d backend frontend \
+  || fail "Falló el arranque." "Prod puede haber quedado con la versión anterior; revisá 'docker compose ps'. Backup: $backup_path"
 
-step "6. Build y arranque (docker compose up -d --build backend frontend)"
-docker compose up -d --build backend frontend \
-  || fail "Falló el build o el arranque." "Prod puede haber quedado con la versión anterior; revisá 'docker compose ps'. Backup: $backup_path"
-
-step "7. Verificación"
+step "9. Verificación"
 healthy=0
 for _ in $(seq 1 30); do
   if health="$(curl -fsS "$API_URL/api/v1/health" 2>/dev/null)"; then healthy=1; break; fi
@@ -120,4 +127,5 @@ profile="$(curl -fsS "$API_URL/api/v1/config/active-profile" | python3 -c 'impor
 ok "health: $health"
 ok "perfil activo: $profile"
 ok "commit desplegado: $commit"
+echo "$commit" > "$(dirname "$PROD_DB")/respaldo/version" || true  # Spec-990: la anota cada copia
 echo "✅ Producción actualizada a $commit. Backup: $backup_path"
