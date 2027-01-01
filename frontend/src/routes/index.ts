@@ -10,6 +10,7 @@ import { nuevoPage, asistentePage, fragmentoAsistente } from "../controllers/asi
 import { editarHref } from "../utils/rutas";
 import { miniaturasPage, miniaturaPage } from "../controllers/miniaturas.controller";
 import { videoIndexPage, videoPage } from "../controllers/video.controller";
+import { ideasPage, ideaPanel } from "../controllers/ideas.controller";
 import { tableroPage, entregaPage } from "../controllers/tablero.controller";
 import { tableroHabilitado } from "../utils/environment";
 
@@ -61,6 +62,11 @@ router.get("/video", loadEstimates, videoIndexPage);
 
 // Spec-790: las miniaturas para YouTube.
 router.get("/miniaturas", miniaturasPage);
+
+// Spec-980: «Ideas», el anotador.
+router.get("/ideas", ideasPage);
+router.get("/ideas/:id/panel", ideaPanel);
+
 router.get("/miniaturas/:storyId", loadEstimates, miniaturaPage);
 
 // Spec-795: el tablero, la bitácora visual del proyecto.

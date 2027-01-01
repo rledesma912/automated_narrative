@@ -1,7 +1,7 @@
 <%
 /*
  * Variables de entrada:
- *   activePage:  string — 'home' | 'generate' | 'gallery' | 'video' | 'miniaturas' | 'tablero' | 'debug' | 'components'
+ *   activePage:  string — 'home' | 'ideas' | 'generate' | 'gallery' | 'video' | 'miniaturas' | 'tablero' | 'debug' | 'components'
  *   environment: (opcional) Spec-540 — { isDev, branch, commit }; sin él, prod.
  *   tablero:     (opcional) si se muestra el Tablero (solo en dev).
  */
@@ -10,6 +10,7 @@ const environment = locals.environment || { isDev: false };
 const grupos = [
   { titulo: null, items: [{ page: 'home', href: '/', icon: 'home', label: 'Inicio' }] },
   { titulo: 'Escribir', items: [
+    { page: 'ideas',    href: '/ideas',   icon: 'lightbulb', label: 'Ideas' },
     { page: 'generate', href: '/nuevo',   icon: 'pen-line', label: 'Nuevo relato' },
     { page: 'gallery',  href: '/galeria', icon: 'library',  label: 'Mis historias' },
   ] },

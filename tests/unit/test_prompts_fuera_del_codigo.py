@@ -22,6 +22,14 @@ _LOG_CALLS = {"debug", "info", "warning", "error", "exception", "critical"}
 # que usa el sitio.
 PERMITIDOS: dict[tuple[str, str], str] = {
     (
+        "src/application/services/ideas/config.py",
+        "{…}: hay preguntas con el mismo id",
+    ): "error de arranque de config/ideas.yaml (Spec-980), para quien desarrolla",
+    (
+        "src/application/services/ideas/config.py",
+        "{…}: los niveles tienen que ser {…}",
+    ): "error de arranque de config/ideas.yaml (Spec-980), para quien desarrolla",
+    (
         "src/application/services/authoring/catalog.py",
         "de el protagonista",
     ): "corrección gramatical «de el» → «del» en un replace",

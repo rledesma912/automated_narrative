@@ -5,6 +5,7 @@ from src.infrastructure.database.repositories.generated_narrative_repository imp
     SQLGeneratedNarrativeRepository,
 )
 from src.infrastructure.database.repositories.genre_repository import SQLGenreRepository
+from src.infrastructure.database.repositories.idea_repository import SQLIdeaRepository
 from src.infrastructure.database.repositories.job_repository import SQLJobRepository
 from src.infrastructure.database.repositories.llm_call_repository import SQLLLMCallRepository
 from src.infrastructure.database.repositories.story_repository import SQLStoryRepository
@@ -18,6 +19,7 @@ __all__ = [
     "SQLStoryRepository",
     "SQLBeatRepository",
     "SQLGeneratedNarrativeRepository",
+    "SQLIdeaRepository",
     "SQLJobRepository",
     "SQLLLMCallRepository",
     "SQLGenreRepository",

@@ -1,0 +1,47 @@
+# Spec-980: «Ideas», el anotador de Yael y Vale. No usa IA.
+#
+# `preguntas`: los puntos de referencia para pasar de una ocurrencia a una sinopsis. Son
+#   opcionales. El `id` es estable (con él se guarda la respuesta): para cambiar cómo se
+#   pregunta se toca `texto`; si se saca una, lo respondido queda guardado.
+# `niveles`: las columnas, de izquierda a derecha. Los ids están en el CHECK de la tabla.
+# `topes`: cuántas letras entran (la sinopsis usa el de «¿De qué trata?», en
+#   authoring_options.yaml).
+# `parecido`: cuándo se muestra «Se parece a…». Compara palabras, no significados.
+# `palabras_vacias`: no cuentan para el parecido.
+
+preguntas:
+  - {id: quien, texto: "¿A quién le pasa?"}
+  - {id: raro, texto: "¿Qué es lo raro?"}
+  - {id: miedo, texto: "¿Qué es lo que da miedo de verdad?"}
+  - {id: distinta, texto: "¿Qué la hace distinta?"}
+
+niveles:
+  - {id: ya, nombre: "Para contar ya"}
+  - {id: algo, nombre: "Tiene algo"}
+  - {id: verde, nombre: "Está verde"}
+
+topes:
+  texto: 2000
+  respuesta: 2000
+
+parecido:
+  minimo_palabras: 3   # cuántas palabras importantes comparten, como mínimo
+  minimo_parte: 0.35   # qué parte de la idea (pesada por lo raras que son) está en la otra
+  muy_comun: 0.4       # una palabra que está en más de esta parte de los textos no cuenta
+  maximo: 3            # cuántos parecidos se muestran
+  muestra: 4           # cuántas palabras en común se dicen
+
+palabras_vacias: >-
+  a al algo alguien algun alguna algunas alguno algunos ahi ahora alla alli ante antes aquel
+  aquella aquello asi aun aunque bajo bien cada casi como con contra cosa cosas cual cuales
+  cuando cuanto de del desde despues donde dos durante e el ella ellas ello ellos en entonces
+  entre era eran eres es esa esas ese eso esos esta estaba estaban estan estar estas este esto
+  estos fue fueron gran grande ha habia habian hace hacer hacia han hasta hay hizo historia ir iba
+  la las le les lo los luego mas me mi mientras mis misma mismo mucha muchas mucho muchos muy nada
+  nadie ni ningun ninguna no nos nosotros o otra otras otro otros para parece pero persona personas
+  poco por porque primer primera pues puede pueden que quien quienes se sea segun ser si sido siempre
+  sin sobre solo son su sus tal tambien tan tanto te tener tenia ti tiene tienen toda todas todo
+  todos trata tres tu tus un una unas uno unos va van ve ver vez veces y ya yo relato cuenta cuento
+  empieza empezar llega llegar da dar dice decir encuentra encontrar sabe saber quiere querer
+  protagonista provincia buenos aires argentina ademas vive vivia vivian llama llamado llamada llamo
+  aparece aparecen acto zona especifica especifico acerca alrededor dentro afuera adentro cerca lejos
