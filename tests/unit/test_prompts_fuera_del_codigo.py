@@ -250,6 +250,44 @@ PERMITIDOS: dict[tuple[str, str], str] = {
         "src/presentation/routers/stream_router.py",
         "cli-based (no ping available)",
     ): "estado técnico de /health",
+    ("src/application/services/respaldo/paquete.py", "PRAGMA integrity_check"): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "PRAGMA journal_mode = DELETE",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "SELECT 1 FROM sqlite_master WHERE name='thumbnail'",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        'SELECT count(*) FROM "{…}"',
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "SELECT id FROM generated_narrative",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name N",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "SELECT story_id, data FROM thumbnail",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/paquete.py",
+        "UPDATE thumbnail SET data = ? WHERE story_id = ?",
+    ): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/restaurar.py",
+        "ALTER TABLE {…} ADD COLUMN {…} {…}",
+    ): "SQL (Spec-990)",
+    ("src/application/services/respaldo/restaurar.py", "PRAGMA table_info({…})"): "SQL (Spec-990)",
+    (
+        "src/application/services/respaldo/restaurar.py",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name N",
+    ): "SQL (Spec-990)",
 }
 
 # Archivos enteros fuera del alcance, con su motivo.

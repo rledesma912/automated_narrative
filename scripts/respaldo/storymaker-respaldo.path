@@ -1,0 +1,9 @@
+[Unit]
+Description=El botón «Hacer la copia» del inicio (Spec-990)
+RequiresMountsFor=@DATOS@
+
+[Path]
+PathExists=@DATOS@/respaldo/pedido.json
+
+[Install]
+WantedBy=paths.target

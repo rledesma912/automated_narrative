@@ -334,7 +334,7 @@
     const faltaOtra = a.al_dia && P().datos.calabaza[otra].situacion.clave !== "listo";
     // Los botones van arriba: con el video primero quedaban fuera de la pantalla.
     partes.push(`<div class="flex flex-wrap gap-3">
-        <a class="${bajar}" hx-boost="false" download href="${esc(a.zip)}" data-cal-zip>${icono("download")} Descargar para DaVinci</a>
+        ${a.zip ? `<a class="${bajar}" hx-boost="false" download href="${esc(a.zip)}" data-cal-zip>${icono("download")} Descargar para DaVinci</a>` : ""}
         <a class="btn-forge-outline-sm" hx-boost="false" download href="${esc(a.mp4)}" data-cal-mp4>${icono("download")} Descargar .mp4</a>
         ${a.al_dia ? borde('data-cal-paso="armar"', "Armarlo de nuevo") : ""}
       </div>

@@ -18,6 +18,9 @@
     <p class="text-forge-muted">Elegí por dónde empezar.</p>
   </header>
 
+  <%/* Spec-990: «es hora de la copia». Lo llena /js/respaldo.js. */%>
+  <div class="mb-6" role="status" data-respaldo hidden></div>
+
   <ul class="grid sm:grid-cols-3 gap-4 mb-8">
     <% puertas.forEach(p => { %>
       <li class="bg-forge-surface border border-forge-border p-6 flex flex-col gap-3" data-puerta="<%= p.href %>">

@@ -1,0 +1,19 @@
+[Unit]
+Description=La copia de Storymaker (Spec-990): atiende el botón del inicio y los olvidos
+After=docker.service
+Wants=docker.service
+RequiresMountsFor=@DATOS@
+# Que un pedido que no se puede sacar no lo deje girando.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Type=oneshot
+User=@USUARIO@
+Group=@USUARIO@
+WorkingDirectory=@CARPETA@
+ExecStart=/usr/bin/python3 @CARPETA@/respaldo.py atender
+# 3 = quedó guardada, pero no en el disco de siempre: se lleva en la copia siguiente.
+SuccessExitStatus=3
+TimeoutStartSec=100min
+Nice=10

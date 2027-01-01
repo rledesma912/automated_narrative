@@ -1,0 +1,27 @@
+STORYMAKER — copia del {fecha}
+Versión del sistema: {version}
+
+QUÉ TRAE
+Las historias, los relatos, las ideas, las miniaturas, los intros y outros y el banco de la
+Calabaza, como estaban ese día. «manifiesto.json» lista cada archivo.
+
+CÓMO SE RESTAURA EN LA MISMA PC
+En la carpeta del proyecto:
+  make respaldo-lista
+  make respaldo-restaurar FECHA=AAAA-MM-DD
+
+CÓMO SE RESTAURA EN UNA PC NUEVA
+1. Instalar Docker y git, y bajar el proyecto de GitHub (rama main).
+2. Crear el archivo .env.prod con las claves de abajo (acá van solo los nombres).
+3. Levantarlo: docker compose up -d --build backend frontend
+4. Restaurar: python3 scripts/respaldo/respaldo.py restaurar --archivo <este archivo>
+
+LO QUE HAY QUE VOLVER A CARGAR
+{claves}
+
+LO QUE NO TRAE
+- Los modelos de imágenes y ComfyUI.
+- Blender y el servicio del muñeco (make muneco-install).
+- El sistema de voces (audiogen) y Whisper.
+- Los paquetes para DaVinci: se vuelven a armar con «Armarlo de nuevo».
+- Las fotos y las tomas que no se eligieron, si había otra elegida.

@@ -133,6 +133,7 @@ class ThumbnailImage(BaseModel):
     fused: bool = True
     nombre: str = ""  # Spec-960: el de la toma (vacío = el del catálogo)
     revisar: bool = False  # Spec-970 D6: ningún intento coincidió con el mockup
+    elegida: bool = False  # Spec-990: «Me quedo con esta» (manda en la copia)
 
 
 class TitleImage(BaseModel):
@@ -150,6 +151,7 @@ class TitleImage(BaseModel):
     y: int
     place: int = 0  # cuál de los lugares posibles («Probar otro lugar»)
     revisar: bool = False  # Spec-950: no había lugar bueno, puede tapar algo
+    elegida: bool = False  # Spec-990: elegirla lleva también su foto
 
 
 class Batch(BaseModel):
