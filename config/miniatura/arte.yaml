@@ -4,39 +4,76 @@
 
 lienzo: { ancho: 1280, alto: 720, calidad_jpg: 90 }
 
-# D21 / C1 (sin la casilla): las 4 opciones, una por plantilla, en este orden. La figura de su
-# boceto se recorta por su silueta y se ubica en su boceto del lugar (Spec-890 P3).
-#   cx = centro de la figura (0–1 del ancho); alto = fracción del alto del cuadro;
-#   recorte = qué parte de arriba de la figura se usa (1 = entera; < 1 = primer plano).
-#   B_lugar (D6): chica y a un costado, para que quede lugar al texto.
-plantillas:
-  A_der:          { nombre: "Figura a la derecha", cx: 0.70, alto: 0.92, recorte: 1.0 }
-  A_izq:          { nombre: "Figura a la izquierda", cx: 0.30, alto: 0.92, recorte: 1.0 }
-  C_primer_plano: { nombre: "Primer plano", cx: 0.68, alto: 1.0, recorte: 0.70 }
-  B_lugar:        { nombre: "Manda el lugar", cx: 0.70, alto: 0.40, recorte: 1.0 }
+# Spec-970 D8: las cuatro fotos. Dos encuadres del mismo mockup: el 1, como lo cuenta; el 2, más de
+# cerca. Sin elegir encuadre salen las dos primeras de cada uno; si elige uno, las cuatro de ese.
+encuadres:
+  "1": [cuenta_1, cuenta_2, cuenta_3, cuenta_4]
+  "2": [cerca_1, cerca_2, cerca_3, cerca_4]
+opciones:
+  cuenta_1: { nombre: "Como lo contás 1" }
+  cuenta_2: { nombre: "Como lo contás 2" }
+  cuenta_3: { nombre: "Como lo contás 3" }
+  cuenta_4: { nombre: "Como lo contás 4" }
+  cerca_1: { nombre: "Más de cerca 1" }
+  cerca_2: { nombre: "Más de cerca 2" }
+  cerca_3: { nombre: "Más de cerca 3" }
+  cerca_4: { nombre: "Más de cerca 4" }
 
-# Spec-890 D2: con la casilla «Lo dibujé en el lugar donde va», su composición tal cual, cuatro
-# veces (cambia la semilla de la foto).
-composiciones:
-  dibujo_1: { nombre: "Como la dibujaste 1" }
-  dibujo_2: { nombre: "Como la dibujaste 2" }
-  dibujo_3: { nombre: "Como la dibujaste 3" }
-  dibujo_4: { nombre: "Como la dibujaste 4" }
+# Spec-970 D4: el mockup (fracciones del cuadro). `parte` = cuánto del cuadro deja el encuadre 2.
+# Una ubicación sirve si se ve casi toda la cabeza, las manos que dice la ficha (de cada una, más de
+# `mano_a_la_vista`) y del resto del cuerpo menos de `cuerpo_a_la_vista`.
+mockup:
+  lados: { izq: 0.3, centro: 0.5, der: 0.7 }
+  altos: { cerca: 0.95, media: 0.85, lejos: 0.5 }
+  parte: 0.8
+  cabeza_a_la_vista: 0.85
+  mano_a_la_vista: 0.4
+  cuerpo_a_la_vista: 0.45
+  umbral: 0.3
 
-# Los nombres de las opciones de las tandas de antes de la 890 (Spec-840), que se siguen viendo.
+# El banco de poses: un muñeco ya dibujado en Blender (scripts/research/970/poses_blender.py) para
+# cuando la pose de su dibujo no sirve. `asomado`: detrás de algo vertical, con la cara y una mano.
+# Sumar una pose solo cuando una historia la pida.
+poses:
+  asomado: { archivo: asomado.png, escala: 0.84, x: 0.078, y: 0.097, borde: 0.575, grueso: 0.27, altura: 0.7, tinte: [190, 165, 140], manos: 1 }
+
+# Las opciones de las tandas de antes, que se siguen viendo.
 nombres_viejos:
+  A_der: "Figura a la derecha"
+  A_izq: "Figura a la izquierda"
+  C_primer_plano: "Primer plano"
+  B_lugar: "Manda el lugar"
+  dibujo_1: "Como la dibujaste 1"
+  dibujo_2: "Como la dibujaste 2"
+  dibujo_3: "Como la dibujaste 3"
+  dibujo_4: "Como la dibujaste 4"
   fiel: "Como la dibujaste"
   fiel_foto: "Como la dibujaste, más foto"
   parecida_angulo: "Parecida: otro ángulo"
   parecida_pose: "Parecida: otra pose"
+  libre_1: "Más cerca"
+  libre_2: "Del otro lado"
+  toma_1: "Otra mirada 1"
+  toma_2: "Otra mirada"
+  con_niebla: "La primera, con un poco de niebla"
 
 # E11 (T6.3): el personaje de Qwen sale como render de videojuego; Z-Image lo «fotografía».
 # 0,45–0,55 les gustaron a Yael y al usuario; a 0,55 se pierde el boceto (hocico, esqueleto).
-personaje: { cambio_foto: 0.50 }
+# Spec-970 §11: a 0,50 agregaba agujeros y aros en los hombros (parecía un robot).
+personaje: { cambio_foto: 0.35 }
 
 # C5 / D23: el color. «desaturado» = la saturación media (de lo que no es negro) hasta `tope`
-# (la mediana de las 36 recientes de Yael), sin tocar los acentos cálidos.
-color: { tope_desaturado: 40 }
+# (antes 40, la mediana de las 36 recientes de Yael), sin tocar los acentos cálidos.
+# Spec-960 D4: el color no apaga la foto. `tono` = cuánto pesa el tono sobre el color real; después
+# se estira el contraste: lo más oscuro (`sombras`, qué parte) a negro y lo más claro (`luces`) a
+# `techo`. Con menos rango que `rango_minimo` no se toca (una foto lisa).
+color: { tope_desaturado: 70, tono: 0.7, sombras: 0.02, luces: 0.995, techo: 235, rango_minimo: 60 }
+
+# Spec-960 D13: de noche como en el canal (131 miniaturas: 18 % de la foto iluminada, 66 % casi
+# negra). La luz queda en la figura y alrededor, y se apaga hacia los bordes: arranca en `desde` y
+# sube hasta que lo iluminado (más de `brillo`) no pase de `iluminado`. `lejos` y `borde` = cuánta
+# luz queda, con toda la fuerza, lejos de la figura y en el borde. La figura no se oscurece.
+noche: { desde: 0.4, iluminado: 0.16, brillo: 60, lejos: 0.15, borde: 0.1 }
 
 # D25: el tono sale del lugar, frío y desaturado, en toda la imagen. Spec-820 D4: el bosque y la
 # niebla van en gris frío azulado (como la de Peter de Yael); el verde queda para elegirlo. `lugares` = palabras que,
@@ -47,23 +84,24 @@ tonos:
     nombre: "Gris frío azulado (bosque, niebla)"
     # Spec-840 D8: Yael eligió el azul «más acentuado» (antes [[3,5,8],[86,98,108],[222,230,237]]
     # a 0,6: casi blanco y negro). Medido: b − r +46, saturación 117 (su Peter +23 / 51).
-    colores: [[0, 8, 14], [52, 86, 108], [196, 226, 240]]
+    # Spec-960: medios y luces más claros (antes [52,86,108] y [196,226,240]).
+    colores: [[0, 6, 11], [86, 114, 132], [236, 244, 248]]
     fuerza: 1.0
     lugares: [bosque, niebla, selva, monte, pinos, cerro, sierra, montaña]
   verde:
     nombre: "Verde (campo)"
-    colores: [[4, 10, 6], [70, 92, 74], [205, 225, 208]]
-    fuerza: 0.55
+    colores: [[3, 8, 5], [96, 118, 100], [236, 246, 238]]
+    fuerza: 0.8
     lugares: [campo, maizal, granja, estancia]
   azul:
     nombre: "Azul (mar, agua)"
-    colores: [[3, 6, 14], [62, 80, 108], [200, 214, 235]]
-    fuerza: 0.55
+    colores: [[2, 5, 12], [86, 106, 134], [232, 240, 250]]
+    fuerza: 0.8
     lugares: [mar, lago, laguna, río, playa, lluvia, barco, puerto, faro, océano, muelle, isla]
   gris_frio:
     nombre: "Gris frío (casa, pueblo, ciudad)"
-    colores: [[5, 7, 9], [80, 88, 94], [215, 222, 228]]
-    fuerza: 0.55
+    colores: [[4, 6, 8], [104, 112, 118], [238, 242, 245]]
+    fuerza: 1.0
     lugares: []
   halloween:
     nombre: "Halloween (naranja solo en la luz)"
@@ -105,38 +143,43 @@ titulo:
   duracion: [200, 100]      # la esquina de la duración de YouTube (ancho, alto)
   tapa_cara: 0.005          # cuánto del bloque puede caer en la cara o en las luces
   tapa_figura: 0.10
+  # Spec-950: si no hay lugar (la figura ocupa casi todo), se cuida solo lo que se ve de ella
+  se_ve: 0.15               # qué parte de la figura, la más clara, se cuenta como lo que se ve
+  tapa_lo_que_se_ve: 0.10   # cuánto del bloque puede caer ahí
+  renglones_a_mano: 5       # «Acomodar»: hasta cuántos renglones
+  letra_a_mano: [24, 260]   # y el tamaño de la letra, del más chico al más grande
   distancia: 0.16           # «Probar otro lugar»: cuánto se aparta un lugar de otro
   lugares: 6
   enlaces: [DE, DEL, EL, LA, LAS, LOS, AL, EN, CON, A, "Y", MI, ME, SU, SI, TE, LO, POR, UN, UNA, SE, QUE, PARA]
 
 # Spec-890 D4: «¿De dónde viene la luz?», la elige quien arma la miniatura. `pedido` va tal cual en
-# el pedido de la foto (foto_klein.md → {luz}); la IA no escribe la luz (inventaba la luna). La
+# el pedido de la foto (foto_mockup.md → {luz}); la IA no escribe la luz (inventaba la luna). La
 # primera es la de siempre (las miniaturas viejas, sin el dato).
 luces:
   oscuro:
     nombre: "Casi a oscuras"
     ayuda: "La noche, sin luz a la vista"
-    pedido: "A faint cold glow from the night sky softly lights the scene, enough to see what is outside and in the background; there is no moon and no lamp in view."
+    pedido: "A cold hard light from the night sky falls on the figure from above and from one side and draws its edge against the black; the rest sinks into darkness; its source stays out of view. A soft fill light, with no source in view, lifts the head, the eyes, the teeth and the hands out of the darkness."
   luna:
     nombre: "La luna"
     ayuda: "Si querés verla, dibujala"
-    pedido: "Cold moonlight lights the scene; the moon itself appears only if it is drawn in the first image."
+    pedido: "The full moon is the only light. Its cold hard light falls on the figure from one side and draws a bright rim along its edge; everything else sinks into darkness. A soft fill light, with no source in view, lifts the head, the eyes, the teeth and the hands out of the darkness."
   atras:
     nombre: "Desde atrás"
-    ayuda: "La figura recortada contra la luz"
-    pedido: "Backlit: a dim cold light comes from behind the figure, outside, so the figure stands out as a dark silhouette, and the part of it covered by cloth or a wall shows through as a soft dark shadow on it."
+    ayuda: "Le dibuja el borde y pasa por las telas"
+    pedido: "The full moon, low behind the figure, is the only light. It shines hard from behind: the figure stands out dark against the pale glow, with a bright rim along its edge; the borders of the picture are black. A soft fill light, with no source in view, lifts the head, the eyes, the teeth and the hands out of the darkness."
   cerca:
     nombre: "Una luz cerca"
     ayuda: "Una vela, un farol, el fuego, una linterna: dibujala donde está"
-    pedido: "Warm light comes only from the light sources drawn in the first image (candles, a lantern, fire, carved pumpkins, a lamp); everything else is in deep shadow."
+    pedido: "The only light in view is the weak warm light of the light sources drawn in the first image (candles, a lantern, fire, carved pumpkins, a lamp)."
 
-# Spec-890 §13.2: la quinta, siempre: la primera opción (mismos bocetos, misma semilla) con un poco
-# de niebla. La saca el modelo en la foto: `pedido` se suma al de la luz. Nada de niebla con Python.
-con_niebla:
-  clave: con_niebla
-  nombre: "La primera, con un poco de niebla"
-  pedido: "Outdoors, far behind the figure, a little thin mist lies low over the ground; the figure and everything near it stay crisp and clear."
+# Spec-970 D10: si el cuerpo se ve como sombra en una tela, la luz viene de afuera, elija lo que elija.
+luz_de_tela: "The full moon, seen through the opening behind the creature, is the only light. It shines hard from behind: it makes the thin cloth glow cold and pale around the black shadow, and draws a bright rim along the edge of the creature. The far corners are black. A soft fill light, with no source in view, lifts the head, the eyes, the teeth and the hands out of the darkness."
 
-# Spec-890 P1: lo que tapa a la figura. La IA nombra hasta `cosas` cosas del lugar, SAM 3 las
-# recorta (umbral) y la IA elige las que tapan `votos` veces: gana la mayoría.
-tapa: { cosas: 10, umbral: 0.4, votos: 3 }
+# Spec-970 D6: en la foto tiene que haber tantas cabezas y manos como en el mockup. SAM 3 las busca
+# por su nombre (`:6` = hasta seis) y no cuenta las que miden menos que `minimo` de la más grande
+# (medido: 14 de 14 fotos). Si no coincide, se avisa. `intentos` > 1 prueba otra semilla: salvó 1 de 12 fotos y triplicaba la espera.
+control: { cabezas: "head:4", umbral_cabezas: 0.4, minimo_cabezas: 0.25, manos: "hand:6", umbral_manos: 0.5, minimo_manos: 0.12, intentos: 1 }
+
+# Spec-960 D11: «Más clara» (para editar) = la terminada con esta parte de la foto iluminada encima.
+mas_clara: 0.35

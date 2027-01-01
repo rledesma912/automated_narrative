@@ -27,6 +27,9 @@ class JobKind(str, Enum):
     VIDEO_SCRIPT = "video_script"
     # Spec-790: las 4 miniaturas para YouTube.
     THUMBNAIL_BUILD = "thumbnail_build"
+    # Spec-960: que la IA lea la escena (solo texto) y la versión más clara de una foto.
+    THUMBNAIL_SCENE = "thumbnail_scene"
+    THUMBNAIL_LIGHT = "thumbnail_light"
     # Spec-830: el video de la Calabaza (la voz, las tomas, una toma más o el armado).
     CALABAZA_VIDEO = "calabaza_video"
 
@@ -63,6 +66,8 @@ class JobStage(str, Enum):
     PERSONAJE = "personaje"
     ESCENARIO = "escenario"
     COMPONIENDO = "componiendo"
+    ESCENA = "escena"  # Spec-960
+    ACLARANDO = "aclarando"
     # Spec-830: el video de la Calabaza.
     CALABAZA_VOZ = "calabaza_voz"
     CALABAZA_MOVIMIENTOS = "calabaza_movimientos"

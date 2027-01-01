@@ -32,7 +32,7 @@ from src.presentation.generation import submit_full_generation, submit_regenerat
 from src.presentation.runtime import event_bus, job_manager
 from src.presentation.schemas.request import JobCreateRequest
 from src.presentation.schemas.response import JobResponse
-from src.presentation.thumbnail_jobs import submit_thumbnail
+from src.presentation.thumbnail_jobs import submit_light, submit_scene, submit_thumbnail
 from src.presentation.video_jobs import submit_video_script
 
 router = APIRouter(tags=["Jobs"])
@@ -98,10 +98,15 @@ async def create_job(story_id: str, request: JobCreateRequest):
     active = await SQLJobRepository().get_active_for_story(story.id)
     if active is not None:
         return _already_active(active.id)
-    if request.kind == JobKind.THUMBNAIL_BUILD:
+    if request.kind in (JobKind.THUMBNAIL_BUILD, JobKind.THUMBNAIL_SCENE, JobKind.THUMBNAIL_LIGHT):
         # Spec-790: las miniaturas no dependen del largo ni de la IA de texto.
         await _validate_thumbnail(story)
         try:
+            if request.kind == JobKind.THUMBNAIL_SCENE:
+                return _to_response(await submit_scene(story, de_nuevo=not request.conservar))
+            if request.kind == JobKind.THUMBNAIL_LIGHT:
+                await _validate_light(story, request.opcion)
+                return _to_response(await submit_light(story, request.opcion))
             return _to_response(await submit_thumbnail(story))
         except JobAlreadyActiveError as exc:
             return _already_active(exc.job_id)
@@ -149,6 +154,16 @@ async def _validate_thumbnail(story) -> None:
         validar(thumb, carpeta_de(str(story.id)))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+async def _validate_light(story, opcion: str | None) -> None:
+    """Spec-960 D11: una opción de la última tanda que conserve su foto sin color."""
+    batch = (await SQLThumbnailRepository().get(story.id)).last_batch
+    foto = (
+        carpeta_de(str(story.id)) / f"tanda_{batch.n if batch else 0}" / f"{opcion}_sin_color.png"
+    )
+    if not batch or opcion not in {i.template for i in batch.images} or not foto.exists():
+        raise HTTPException(status_code=422, detail=message("miniatura.falta_la_foto"))
 
 
 async def _validate_calabaza(story, request: JobCreateRequest) -> None:

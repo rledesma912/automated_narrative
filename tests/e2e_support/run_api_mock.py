@@ -66,6 +66,43 @@ for _nombre, _color in (("a.png", (90, 60, 120)), ("b.png", (30, 30, 30))):
 )
 
 
+# Spec-950: una tanda de miniaturas ya armada, para poner y acomodar el texto sin la GPU.
+import sqlite3  # noqa: E402
+
+from PIL import ImageDraw  # noqa: E402
+
+from src.application.services.miniatura.arte import arte as _arte  # noqa: E402
+from src.domain.thumbnail import (  # noqa: E402
+    Batch,
+    Thumbnail,
+    ThumbnailImage,
+)
+
+_minis = db_path.parent / "narrativeforge-e2e-miniaturas"
+shutil.rmtree(_minis, ignore_errors=True)
+settings.miniaturas_dir = str(_minis)
+with sqlite3.connect(db_path) as _c:
+    (_sid,) = _c.execute("SELECT id FROM story WHERE title = 'La ofrenda'").fetchone()
+    (_minis / _sid / "tanda_1").mkdir(parents=True)
+    _fotos = []
+    for _k in list(_arte().nombres())[:2]:
+        _im = Image.new("RGB", (1280, 720), (40, 48, 56))
+        _alfa = Image.new("L", _im.size)
+        ImageDraw.Draw(_im).rectangle((800, 60, 1100, 720), fill=(110, 110, 110))
+        ImageDraw.Draw(_alfa).rectangle((800, 60, 1100, 720), fill=255)
+        _im.save(_minis / _sid / f"tanda_1/{_k}.jpg")
+        _alfa.save(_minis / _sid / f"tanda_1/{_k}_alfa.png")
+        _fotos.append(ThumbnailImage(template=_k, file=f"tanda_1/{_k}.jpg"))
+    _mini = Thumbnail(
+        story_id=_sid,
+        batches=[Batch(n=1, seed=1, color="desaturado", tone="gris_frio", images=_fotos)],
+    )
+    _c.execute(
+        "INSERT OR REPLACE INTO thumbnail (story_id, data, updated_at) VALUES (?, ?, ?)",
+        (_sid, _mini.model_dump_json(), _mini.updated_at.isoformat()),
+    )
+
+
 class SlowMockLLM(MockLLMAdapter):
     def __init__(self):
         super().__init__()
@@ -93,7 +130,7 @@ LLMFactory.get_provider = staticmethod(lambda *_a, **_k: RegistroLLM(SlowMockLLM
 # biblioteca de mentira de los tests, en una carpeta descartable, y el armado chico.
 from src.application.services.calabaza import config as cal_config  # noqa: E402
 from src.application.services.calabaza import servicio as cal_servicio  # noqa: E402
-from src.presentation import calabaza_jobs  # noqa: E402
+from src.presentation import calabaza_jobs, thumbnail_jobs  # noqa: E402
 from src.presentation.routers import calabaza_router as cal_router  # noqa: E402, F401
 from tests.support.fake_calabaza import (  # noqa: E402
     FakeAudiogen,
@@ -123,6 +160,7 @@ class ComfyConDemora(FakeComfy):
 
 _comfy, _audiogen = ComfyConDemora(), FakeAudiogen()
 calabaza_jobs.comfy_client = lambda: _comfy
+thumbnail_jobs.comfy_client = lambda: _comfy  # Spec-970: la maqueta, sin GPU
 calabaza_jobs.audiogen_client = lambda: _audiogen
 # Spec-910: el muñeco y Whisper, también de mentira.
 _muneco, _whisper = FakeMuneco(), FakeWhisper(_audiogen)

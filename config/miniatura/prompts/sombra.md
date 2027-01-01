@@ -1,0 +1,1 @@
+The closed fabric fills the picture on both sides of the narrow opening, up to every edge, and the outside is seen only through that opening. The rest of its huge body is still outside, behind the fabric: the light throws its crisp dark shadow on the glowing cloth, with the shape of its back and its legs, and the seams and folds of the fabric cross over it.

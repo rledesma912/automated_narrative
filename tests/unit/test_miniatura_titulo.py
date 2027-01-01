@@ -74,10 +74,89 @@ def test_ningun_lugar_tapa_la_cara_ni_la_duracion(diseno, texto):
         assert tapado / (c.ancho * c.alto) < 0.03
 
 
-def test_si_no_entra_no_lo_pone(tmp_path):
-    th = _tanda(tmp_path, caja=(60, 0, 1220, 720))
-    assert not titulo.poner(th, tmp_path)
-    assert th.last_batch.titles == [] and th.last_batch.title_tried == "No abras la puerta"
+def _calavera(carpeta, texto="Quedate inmóvil y en silencio"):
+    """Una figura que ocupa casi todo, oscura salvo la cabeza (el wendigo de la Spec-950)."""
+    th = _tanda(carpeta, texto=texto, caja=(60, 0, 1220, 720))
+    cabeza = (300, 200, 560, 460)
+    for i in th.last_batch.images:
+        im = Image.new("RGB", (1280, 720), (12, 14, 16))
+        im.paste((90, 95, 100), cabeza)
+        im.save(carpeta / i.file, quality=90)
+    return th, cabeza
+
+
+def test_una_figura_que_ocupa_todo_lleva_el_texto_sin_tapar_lo_que_se_ve(tmp_path):  # Spec-950
+    a = cargar_arte()
+    th, cabeza = _calavera(tmp_path)
+    for i in th.last_batch.images:
+        im, alfa = (
+            Image.open(tmp_path / f)
+            for f in (i.file, i.file.replace(".", "_alfa.", 1)[:-3] + "png")
+        )
+        assert not titulo.lugares(im.convert("RGB"), alfa, th.input.title_text, "grande", a)
+    assert titulo.poner(th, tmp_path)
+    assert {t.design for t in th.last_batch.titles} == set(DISENOS)
+    for t in th.last_batch.titles:
+        assert not t.revisar
+        d = a.titulo.disenos[t.design]
+        w, h = titulo.bloque(titulo.palabras(t.text), t.lines, t.px, d, a)[1].size
+        tapado = max(0, min(t.x + w, cabeza[2]) - max(t.x, cabeza[0])) * max(
+            0, min(t.y + h, cabeza[3]) - max(t.y, cabeza[1])
+        )
+        assert tapado / (w * h) < 0.12
+    antes = [(t.x, t.y) for t in th.last_batch.titles]
+    assert titulo.otro_lugar(th, tmp_path, "sobrio")
+    assert [(t.x, t.y) for t in th.last_batch.titles] != antes
+
+
+@pytest.mark.parametrize("texto", ["No abras la puerta", "x" * 60, "a " * 30, "Uno"])
+def test_siempre_se_pone_y_avisa_si_puede_tapar(tmp_path, texto):  # Spec-950
+    th = _tanda(tmp_path, texto=texto, caja=(0, 0, 1280, 720))
+    for i in th.last_batch.images:  # toda la foto brilla: no hay lugar bueno
+        Image.new("RGB", (1280, 720), (255, 90, 10)).save(tmp_path / i.file, quality=90)
+    assert titulo.poner(th, tmp_path)
+    assert {t.design for t in th.last_batch.titles} == set(DISENOS)
+    assert all(t.revisar for t in th.last_batch.titles)
+
+
+def test_la_y_no_queda_sola_si_hay_otro_corte():  # Spec-950 D7
+    a = cargar_arte()
+    d = a.titulo.disenos["grande"]
+    ps = titulo.palabras("Quedate inmóvil y en silencio")
+    assert [1, 1, 1, 2] in list(titulo._cortes(ps, d, a))
+    assert [1, 1, 1, 2] not in titulo._cortes_sin_sueltas(ps, d, a)
+    assert titulo._cortes_sin_sueltas(["Y", "LA"], d, a)
+
+
+def test_los_cortes_a_mano_son_parejos():  # Spec-950 D3
+    c = titulo.cortes_a_mano("Quedate inmóvil y en silencio", cargar_arte())
+    assert c == {1: [5], 2: [2, 3], 3: [1, 1, 3], 4: [1, 1, 1, 2], 5: [1] * 5} or c[2] == [2, 3]
+    assert all(sum(v) == 5 and len(v) == k for k, v in c.items())
+    assert titulo.cortes_a_mano("Uno", cargar_arte()) == {1: [1]}
+
+
+def test_acomodar_lo_deja_donde_se_puso(tmp_path):  # Spec-950 D3, D4 y D6
+    th = _tanda(tmp_path)
+    titulo.poner(th, tmp_path)
+    t = th.last_batch.titles[0]
+    otra = next(i.template for i in th.last_batch.images if i.template != t.template)
+    como = dict(template=otra, lines=[2, 2], px=60, x=820, y=100)  # encima de la figura
+    assert titulo.acomodar(th, tmp_path, t.design, **como)
+    assert (t.template, t.lines, t.px, t.x, t.y) == (otra, [2, 2], 60, 820, 100)
+    a = cargar_arte()
+    foto = Image.open(tmp_path / f"tanda_1/{otra}.jpg").convert("RGB")
+    cambio = ImageChops.difference(foto, titulo.dibujar(foto, t, a)).getbbox()
+    assert cambio[0] >= 820 - titulo.AIRE and cambio[1] >= 100 - titulo.AIRE
+    # los colores no lo mueven
+    th.input.title_color = "naranja"
+    titulo.redibujar(th, tmp_path)
+    assert (t.x, t.y, t.color) == (820, 100, "naranja")
+    # fuera del cuadro vuelve al borde; lo que no puede ser, no
+    assert titulo.acomodar(th, tmp_path, t.design, **{**como, "x": 9000, "y": -50})
+    assert t.x < 1280 and t.y == 0
+    for mal in ({"template": "otra"}, {"lines": [2, 1]}, {"lines": [4, 0]}, {"px": 900}):
+        assert not titulo.acomodar(th, tmp_path, t.design, **{**como, **mal})
+    assert not titulo.acomodar(th, tmp_path, "otro", **como)
 
 
 def test_el_acento_que_propone_y_el_que_elige_yael():  # D7

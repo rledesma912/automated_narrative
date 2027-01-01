@@ -38,7 +38,7 @@
     if (!trabajo) return "";
     if (trabajo.kind === "calabaza_video") return `${PASOS[trabajo.paso] || "Trabajando"} del ${trabajo.cual}`;
     if (trabajo.kind === "video_script") return "Empezando el video";
-    if (trabajo.kind === "thumbnail_build") return "Haciendo las miniaturas";
+    if (["thumbnail_build", "thumbnail_scene", "thumbnail_light"].includes(trabajo.kind)) return "Haciendo las miniaturas";
     return "La IA está trabajando";
   }
 

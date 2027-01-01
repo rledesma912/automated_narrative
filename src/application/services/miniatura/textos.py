@@ -1,15 +1,16 @@
-"""Lo que escribe la IA para la miniatura (Spec-790 T3.3, Spec-890). Solo texto: las imágenes las
+"""Lo que escribe la IA para la miniatura (Spec-790 T3.3, Spec-970). Solo texto: las imágenes las
 hacen los modelos locales (Spec-820 D1).
 
-- `separar`: de lo que escribió la autora, cómo es la figura y qué hace (en inglés y en positivo:
-  los modelos de imagen dibujan todo lo que se nombra, D27) y, mirando el boceto del lugar, desde
-  dónde se ve y qué hay (sin luz ni niebla: la luz la elige la autora, D4).
-- `nombrar` y `elegir`: qué tapa a la figura (P1, ronda 4). La IA nombra las cosas del lugar, SAM 3
-  las recorta y la IA elige, en una lámina numerada, las que quedan delante según su texto.
+- `describir`: cómo es la figura, de «Cómo es» y de su boceto (en inglés y en positivo: los modelos
+  de imagen dibujan todo lo que se nombra, D27). Va aparte para que la figura terminada no se
+  rehaga cuando cambia lo demás.
+- `leer_escena`: lee todo junto, también la historia, y devuelve qué escena entendió, qué hace, cómo
+  es el lugar, la ficha para armar el mockup (Spec-970 D1) y los avisos (D3).
 """
 
 import io
 from pathlib import Path
+from typing import Literal
 
 from PIL import Image, ImageOps
 from pydantic import BaseModel
@@ -17,43 +18,53 @@ from pydantic import BaseModel
 from src.application.services.authoring.structured_llm import generate_structured
 from src.application.services.miniatura.arte import texto
 from src.domain.interfaces import ImagenEntrada, LLMProvider
-from src.domain.thumbnail import ImageTexts, ThumbnailInput
+from src.domain.thumbnail import Aviso, Ficha, ImageTexts, Scene, ThumbnailInput
+from src.messages import message
 
 ROLE = "miniatura"
 # Lado mayor de una imagen para la IA: alcanza para ver el trazo y queda lejos de los topes de
 # las API (Claude reduce a ~1 568 px y no acepta más de 5 MB por imagen).
 LADO_MAX = 1536
+# De la historia, hasta acá: alcanza para entender la escena
+HISTORIA_MAX = 6000
+AVISOS_MAX = 3
 
 
-class _Salida(BaseModel):
+class _Personaje(BaseModel):
     personaje: str
+
+
+class _Ficha(BaseModel):
+    como: Literal["suelta", "abertura", "detras"]
+    tapa: str
+    tapa_vertical: bool
+    lado: Literal["izq", "centro", "der"]
+    distancia: Literal["cerca", "media", "lejos"]
+    cabeza: list[str]
+    mano: str
+    brazo: str
+    manos: int
+    sombra: bool
+    niebla: bool
+    libre: str
+
+
+class _Aviso(BaseModel):
+    tipo: Literal["manos", "lo_que_tapa", "luz", "se_tapa", "aspecto"]
+    texto: str
+
+
+class _Escena(BaseModel):
+    entendi: str
+    miedo: str
     accion: str
-
-
-class _Lugar(BaseModel):
     lugar: str
-
-
-class _Cosas(BaseModel):
-    cosas: list[str]
-
-
-class _Elegidas(BaseModel):
-    tapan: list[int]
-
-
-def _accion(i: ThumbnailInput) -> str:
-    return i.figure_action.strip() or "-"
+    ficha: _Ficha
+    avisos: list[_Aviso]
 
 
 def _una_linea(s: str) -> str:
     return " ".join(s.split())
-
-
-def pedido(i: ThumbnailInput) -> str:
-    return texto(
-        "ia_pedido", personaje=i.figure_description, accion=_accion(i), lugar=i.place_description
-    )
 
 
 def boceto_para_la_ia(ruta: Path) -> ImagenEntrada:
@@ -71,76 +82,87 @@ def boceto_para_la_ia(ruta: Path) -> ImagenEntrada:
     return ImagenEntrada(data=buf.getvalue(), media_type="image/jpeg")
 
 
-async def separar(
-    llm: LLMProvider, i: ThumbnailInput, input_hash: str, bocetos: list[Path]
+async def describir(
+    llm: LLMProvider, i: ThumbnailInput, input_hash: str, boceto: Path
 ) -> ImageTexts:
-    """La figura y lo que hace (mirando los dos bocetos) y el lugar (mirando el suyo)."""
     r, _ = await generate_structured(
         llm,
         role=ROLE,
-        prompt=pedido(i),
-        system_prompt=texto("ia_sistema"),
-        output=_Salida,
-        images=[boceto_para_la_ia(b) for b in bocetos],
+        prompt=i.figure_description,
+        system_prompt=texto("ia_personaje"),
+        output=_Personaje,
+        images=[boceto_para_la_ia(boceto)],
     )
-    lugar, _ = await generate_structured(
+    return ImageTexts(personaje=_una_linea(r.personaje), input_hash=input_hash)
+
+
+def pedido_de_escena(i: ThumbnailInput, luz: str, historia: str) -> str:
+    return texto(
+        "ia_escena_pedido",
+        escena=i.scene_text.strip() or "-",
+        accion=i.figure_action.strip() or "-",
+        personaje=i.figure_description,
+        lugar=i.place_description.strip() or "-",
+        luz=luz,
+        casilla=message("miniatura.casilla_si" if i.en_su_lugar else "miniatura.casilla_no"),
+        historia=historia.strip()[:HISTORIA_MAX] or "-",
+    )
+
+
+async def leer_escena(
+    llm: LLMProvider,
+    i: ThumbnailInput,
+    luz: str,
+    historia: str,
+    input_hash: str,
+    bocetos: list[Path],
+) -> Scene:
+    r, _ = await generate_structured(
         llm,
         role=ROLE,
-        prompt=texto("ia_lugar", lugar=i.place_description),
-        system_prompt="",
-        output=_Lugar,
-        images=[boceto_para_la_ia(bocetos[1])],
+        prompt=pedido_de_escena(i, luz, historia),
+        system_prompt=texto("ia_escena"),
+        output=_Escena,
+        images=[boceto_para_la_ia(b) for b in bocetos],
     )
-    return ImageTexts(
-        personaje=_una_linea(r.personaje),
+    return Scene(
+        entendi=_una_linea(r.entendi),
+        miedo=_una_linea(r.miedo),
         accion=_una_linea(r.accion),
-        lugar=_una_linea(lugar.lugar),
+        lugar=_una_linea(r.lugar),
+        ficha=_revisada(r.ficha),
+        avisos=[Aviso(tipo=a.tipo, texto=_una_linea(a.texto)) for a in r.avisos if a.texto.strip()][
+            :AVISOS_MAX
+        ],
         input_hash=input_hash,
     )
 
 
-async def nombrar(
-    llm: LLMProvider, i: ThumbnailInput, boceto_lugar: Path, cuantas: int
-) -> list[str]:
-    """Las cosas grandes del boceto del lugar, con un nombre corto en inglés para SAM 3."""
-    r, _ = await generate_structured(
-        llm,
-        role=ROLE,
-        prompt=texto("ia_nombrar", lugar=i.place_description),
-        system_prompt="",
-        output=_Cosas,
-        images=[boceto_para_la_ia(boceto_lugar)],
-    )
-    vistas: list[str] = []
-    for c in (_una_linea(c) for c in r.cosas):
-        if c and c.lower() not in (v.lower() for v in vistas):
-            vistas.append(c)
-    return vistas[:cuantas]
+def _revisada(f: _Ficha) -> Ficha:
+    """Lo que la ficha no puede decir a la vez: sin nada que la tape, está suelta; la sombra en la
+    tela necesita una abertura."""
+    d = {k: _una_linea(v) if isinstance(v, str) else v for k, v in f.model_dump().items()}
+    d["cabeza"] = [_una_linea(c) for c in f.cabeza if c.strip()][:2] or ["head"]
+    d["mano"] = d["mano"] or "hand"
+    d["manos"] = min(max(f.manos, 0), 2)
+    if d["como"] == "detras" and not d["tapa"]:
+        d["como"] = "suelta"
+    d["sombra"] = f.sombra and d["como"] == "abertura"
+    return Ficha(**d)
 
 
-async def elegir(
-    llm: LLMProvider, i: ThumbnailInput, cosas: list[str], lamina: Path, entera: Path
-) -> list[int]:
-    """Una vuelta: los números de las cosas que quedan delante de la figura según su texto."""
-    r, _ = await generate_structured(
-        llm,
-        role=ROLE,
-        prompt=texto(
-            "ia_elegir_tapa",
-            cosas="; ".join(f"{k + 1}: {c}" for k, c in enumerate(cosas)),
-            como_es=i.figure_description,
-            accion=_accion(i),
-            lugar=i.place_description,
-        ),
-        system_prompt="",
-        output=_Elegidas,
-        images=[boceto_para_la_ia(lamina), boceto_para_la_ia(entera)],
-    )
-    return sorted(set(r.tapan))
-
-
-def pedido_de_foto(txt: ImageTexts, luz: str) -> str:
-    """El pedido de la foto (Klein): el lugar y la acción de la IA, la luz que eligió la autora."""
+def pedido_de_foto(txt: ImageTexts, escena: Scene, luz: str, camino: str) -> str:
+    """El pedido de la foto (Qwen): el mockup manda en la composición y esto dice qué es cada cosa.
+    El texto le gana al mockup: por eso sale de la misma lectura que la ficha."""
+    f = escena.ficha
     return _una_linea(
-        texto("foto_klein", lugar=txt.lugar, luz=luz, accion=txt.accion, personaje=txt.personaje)
+        texto(
+            "foto_muneco" if camino == "muneco" else "foto_mockup",
+            personaje=txt.personaje,
+            accion=escena.accion,
+            lugar=escena.lugar,
+            luz=luz,
+            sombra=texto("sombra") if f.sombra else "",
+            niebla=texto("niebla") if f.niebla else "",
+        )
     )

@@ -1,13 +1,13 @@
 """Lo que hace Python con las imágenes (Spec-790 D15: ComfyUI hace una sola cosa por llamada;
-el resto, acá). Puro Pillow, sin GPU: ubicar la figura (C3), el color (C5) y medir la luz.
-Spec-890: Python no toca la foto; solo prepara los bocetos antes (`bocetos.py`) y pone el color.
+el resto, acá). Puro Pillow, sin GPU: el color (C5) y medir la luz.
+Spec-890: Python no toca la foto; solo arma el mockup antes (`mockup.py`) y pone el color.
 """
 
 from __future__ import annotations
 
-from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, ImageStat
 
-from src.application.services.miniatura.arte import Arte, Plantilla
+from src.application.services.miniatura.arte import Arte
 
 
 # ── básicos ─────────────────────────────────────────────────────────────────────
@@ -24,49 +24,6 @@ def con_alfa(im: Image.Image, mascara: Image.Image) -> Image.Image:
     rgba = im.convert("RGB").copy()
     rgba.putalpha(mascara.convert("L").resize(im.size))
     return rgba
-
-
-# ── la figura en el cuadro (C3) ───────────────────────────────────────────────────
-def figura_recortada(fig: Image.Image, recorte: float) -> Image.Image:
-    f = fig.convert("RGBA")
-    caja = f.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-    if caja:
-        f = f.crop(caja)
-    if recorte < 1:
-        f = f.crop((0, 0, f.width, round(f.height * recorte)))
-    return f
-
-
-def apoyo(fig: Image.Image) -> str:
-    """«borde» si la figura llega cortada abajo (de la cintura para arriba); si no, «piso»."""
-    a = fig.convert("RGBA").getchannel("A")
-    caja = a.point(lambda v: 255 if v > 8 else 0).getbbox()
-    if not caja:
-        return "piso"
-    a = a.crop(caja)
-    fila = a.crop((0, a.height - 4, a.width, a.height)).point(lambda v: 255 if v > 32 else 0)
-    lleno = fila.histogram()[255] / (fila.width * fila.height)
-    # cortada a la cintura: la última fila está llena; parada: solo los pies
-    return "borde" if lleno > 0.40 else "piso"
-
-
-def ubicar(
-    fig: Image.Image, p: Plantilla, apoyo_: str, arte: Arte
-) -> tuple[Image.Image, tuple[int, int]]:
-    ancho_c, alto_c = arte.lienzo.ancho, arte.lienzo.alto
-    escala = p.alto * alto_c / fig.height
-    f = fig.resize(
-        (max(1, round(fig.width * escala)), max(1, round(fig.height * escala))),
-        Image.Resampling.LANCZOS,
-    )
-    x = round(p.cx * ancho_c - f.width / 2)
-    if p.recorte < 1 or apoyo_ == "borde":
-        y = alto_c - f.height + (round(0.04 * alto_c) if p.recorte < 1 else 0)
-    elif p.alto < 0.7:
-        y = round(0.86 * alto_c - f.height)
-    else:
-        y = round(0.98 * alto_c - f.height)
-    return f, (x, y)
 
 
 # ── el color (C5, C5b, C5c) ───────────────────────────────────────────────────────
@@ -135,29 +92,99 @@ def luz_calida(im: Image.Image, alfa: Image.Image, colores, fuerza: float) -> Im
 
 
 def colorear(im: Image.Image, alfa: Image.Image, color: str, tono: str, arte: Arte) -> Image.Image:
-    """D23 + D25: blanco y negro, o desaturado con el tono del lugar (o Halloween)."""
+    """D23 + D25: blanco y negro, o desaturado con el tono del lugar (o Halloween); y de noche."""
+    return de_noche(contraste(_color(im, alfa, color, tono, arte), arte), alfa, arte)
+
+
+def _color(im: Image.Image, alfa: Image.Image, color: str, tono: str, arte: Arte) -> Image.Image:
     if color == "byn":
         return ImageOps.grayscale(im).convert("RGB")
     t = arte.tonos[tono]
     if t.figura:
         return luz_calida(im, alfa, t.colores, t.fuerza)
-    return entonar(desaturar(im, arte.color.tope_desaturado), t.colores, t.fuerza)
+    base = desaturar(im, arte.color.tope_desaturado)
+    return Image.blend(base, entonar(im, t.colores, t.fuerza), arte.color.tono)
+
+
+def aclarar(final: Image.Image, clara: Image.Image, color: str, arte: Arte) -> Image.Image:
+    """Spec-960 D11: la terminada con una parte de la misma foto, iluminada, encima."""
+    luz = clara.convert("RGB").resize(final.size)
+    if color == "byn":
+        luz = ImageOps.grayscale(luz).convert("RGB")
+    return Image.blend(final.convert("RGB"), luz, arte.mas_clara)
+
+
+def contraste(im: Image.Image, arte: Arte) -> Image.Image:
+    """Spec-960 D4: lo más oscuro a negro y lo más claro a `techo`, parejo en toda la foto."""
+    c = arte.color
+    g = im.convert("L")
+    bajo, alto = _percentil(g, c.sombras), _percentil(g, c.luces)
+    if alto - bajo < c.rango_minimo:
+        return im
+    k = max(1.0, c.techo / (alto - bajo))
+    return im.point(lambda v: max(0, min(255, round((v - bajo) * k))))
+
+
+def de_noche(im: Image.Image, alfa: Image.Image, arte: Arte) -> Image.Image:
+    """Spec-960 D13: la luz queda en la figura y alrededor, y el resto se apaga hacia los bordes,
+    solo lo necesario para que la foto tenga tanta parte iluminada como las del canal."""
+    n = arte.noche
+    chico = (320, 180)
+    fig = alfa.convert("L").resize(chico).point(lambda v: 255 if v > 100 else 0)
+    cerca = fig.filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(22))
+    cerca = cerca.point(lambda v: round(255 * (n.lejos + (1 - n.lejos) * min(1, v * 1.5 / 255))))
+    marco = Image.new("L", chico, 0)
+    marco.paste(255, (20, 12, 300, 168))
+    marco = marco.filter(ImageFilter.GaussianBlur(14))
+    marco = marco.point(lambda v: round(255 * (n.borde + (1 - n.borde) * v / 255)))
+    mapa = ImageChops.multiply(cerca, marco)
+    mapa = ImageChops.lighter(mapa, fig.filter(ImageFilter.GaussianBlur(3))).resize(im.size)
+    fuerza = n.desde
+    while True:
+        luz = mapa.point(lambda v, f=fuerza: round(255 - (255 - v) * f))
+        out = ImageChops.multiply(im.convert("RGB"), Image.merge("RGB", [luz] * 3))
+        if fuerza >= 1 or iluminado(out, n.brillo) <= n.iluminado:
+            return out
+        fuerza = min(1.0, fuerza + 0.1)
+
+
+def iluminado(im: Image.Image, brillo: int) -> float:
+    """Qué parte de la foto pasa de ese brillo."""
+    h = im.convert("L").histogram()
+    return sum(h[brillo:]) / sum(h)
+
+
+def manchas(mascara: Image.Image, minimo: float) -> int:
+    """Cuántas cosas separadas hay en una máscara; no cuentan las que miden menos que `minimo` de
+    la más grande."""
+    m = mascara.convert("L").resize((320, 180)).point(lambda v: 255 if v > 127 else 0)
+    areas = []
+    while caja := m.getbbox():
+        y = caja[1]
+        x = next(x for x in range(caja[0], caja[2]) if m.getpixel((x, y)))
+        ImageDraw.floodfill(m, (x, y), 100)
+        areas.append(m.histogram()[100])
+        m = m.point(lambda v: 0 if v == 100 else v)
+    return sum(1 for a in areas if a >= minimo * max(areas))
+
+
+def _percentil(gris: Image.Image, q: float) -> int:
+    acum, n = 0, gris.width * gris.height
+    for i, v in enumerate(gris.histogram()):
+        acum += v
+        if acum >= n * q:
+            return i
+    return 255
 
 
 def medir_luz(im: Image.Image) -> dict[str, int]:
     """La luz de una imagen (Spec-820 §1.1): media, p5 y p95 de la luminancia."""
     g = im.convert("L")
-    hist, n = g.histogram(), g.width * g.height
-
-    def pc(q: float) -> int:
-        acum = 0
-        for i, v in enumerate(hist):
-            acum += v
-            if acum >= n * q:
-                return i
-        return 255
-
-    return {"media": round(ImageStat.Stat(g).mean[0]), "p5": pc(0.05), "p95": pc(0.95)}
+    return {
+        "media": round(ImageStat.Stat(g).mean[0]),
+        "p5": _percentil(g, 0.05),
+        "p95": _percentil(g, 0.95),
+    }
 
 
 def sobre_gris(figura: Image.Image, gris: int = 128) -> Image.Image:
