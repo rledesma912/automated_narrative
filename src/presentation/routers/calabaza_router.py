@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from src.application.services.calabaza import voz
 from src.application.services.calabaza.banco import banco
-from src.application.services.calabaza.config import CUALES, config
+from src.application.services.calabaza.config import CUALES, carpeta_de, config
 from src.application.services.calabaza.estado import Estado
 from src.application.services.calabaza.movimientos import posibles
 from src.application.services.calabaza.servicio import (
@@ -119,7 +119,10 @@ def vista(narrative_id: str, cual: str, texto: str, titulo: str, estado: Estado)
     if estado.armado is not None:
         armado = {
             "mp4": _url(narrative_id, cual, estado.armado.mp4),
-            "zip": _url(narrative_id, cual, estado.armado.zip),
+            # Spec-990: una copia restaurada viene sin el ZIP; se hace con «Armarlo de nuevo».
+            "zip": _url(narrative_id, cual, estado.armado.zip)
+            if (carpeta_de(narrative_id, cual) / estado.armado.zip).is_file()
+            else None,
             "segundos": estado.armado.segundos,
             "hecho": estado.armado.hecho,
             "al_dia": al_dia and estado.armado.firma == estado.firma(titulo),

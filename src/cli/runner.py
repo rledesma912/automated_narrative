@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from src.cli import commands
+from src.cli import commands, respaldo
 from src.cli.exceptions import CLIError
 from src.cli.logger import logger
 from src.config import settings
@@ -126,6 +126,8 @@ def main() -> None:
             sp.add_argument("--entrega")
             sp.add_argument("--desde", help="AAAA-MM-DD")
 
+    respaldo.sumar(subparsers)  # Spec-990
+
     args = parser.parse_args()
 
     if not args.command:
@@ -205,6 +207,8 @@ def main() -> None:
                 export_yaml_parser.error("indicá un story_id o --all")
         elif args.command == "import-yaml":
             commands.import_yaml(args.files, args.descartar_subgenero_invalido)
+        elif args.command == "respaldo":
+            sys.exit(respaldo.correr(args))
         elif args.command == "tablero":
             from src.cli import tablero
 

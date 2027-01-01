@@ -1,0 +1,7 @@
+# Spec-990: dónde van las copias. «make respaldo-instalar» arma el de verdad (respaldo.conf).
+# La carpeta del proyecto: de ahí salen data/prod, data/banco y los nombres de las claves.
+PROYECTO=/ruta/al/proyecto
+# En otro disco que los datos.
+DESTINO=/ruta/en/otro/disco/respaldos-storymaker
+# Opcional: a dónde van mientras DESTINO no se pueda usar.
+DESTINO_2=
