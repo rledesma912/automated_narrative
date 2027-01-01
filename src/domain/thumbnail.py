@@ -6,6 +6,7 @@ Los archivos viven en `miniaturas/<story_id>/`; acá solo los nombres.
 """
 
 from datetime import datetime
+from hashlib import sha256
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -39,6 +40,25 @@ class ThumbnailInput(BaseModel):
     # Spec-890 D4: «¿De dónde viene la luz?» (una clave de `luces` en arte.yaml; una que ya no
     # existe vale la primera)
     light: str = "oscuro"
+    # Spec-960 D9: la escena contada por ella ("" = vale lo que entendió la IA)
+    scene_text: str = ""
+    # Spec-970 D7: con qué encuadre se sacan las fotos ("" = con los dos) y, si hace falta otra
+    # pose, con qué se arma ("" = lo decide el sistema)
+    framing: Literal["", "1", "2"] = ""
+    pose: Literal["", "dibujo", "muneco"] = ""
+
+    def firma(self) -> str:
+        """De qué depende el mockup, de lo que se escribe o se elige: si cambia, quedó viejo."""
+        campos = (
+            self.figure_description,
+            self.figure_action,
+            self.place_description,
+            self.scene_text,
+            self.light,
+            str(self.en_su_lugar),
+            self.pose,
+        )
+        return sha256("\0".join(campos).encode()).hexdigest()[:16]
 
 
 class Part(BaseModel):
@@ -50,28 +70,69 @@ class Part(BaseModel):
 
 
 class ImageTexts(BaseModel):
-    """Lo que escribe la IA, en inglés y en positivo (D27). Lo de antes de la Spec-890 (el
-    escenario, la relación, los prompts de la foto) se ignora al leer."""
+    """Cómo es la figura, escrito por la IA en inglés y en positivo (D27). Lo de antes de la
+    Spec-970 (la acción, el lugar, lo que tapa) se ignora al leer."""
 
     personaje: str = ""
-    # Spec-840: lo que hace, en inglés y en positivo (lo que se ve y lo que queda tapado)
-    accion: str = ""
-    # Spec-890: desde dónde se ve el lugar y qué hay (sin luz ni niebla)
-    lugar: str = ""
     input_hash: str = ""
-    # Spec-890 P1: las cosas que nombró la IA en el boceto del lugar (las que SAM encontró) y los
-    # números (desde 1) de las que tapan a la figura
-    cosas: list[str] = Field(default_factory=list)
-    tapan: list[int] = Field(default_factory=list)
-    tapa_hash: str = ""
+
+
+class Ficha(BaseModel):
+    """Spec-970 D1: la escena en datos, para armar el mockup. Los nombres van en inglés: los busca
+    SAM 3."""
+
+    como: Literal["suelta", "abertura", "detras"] = "suelta"
+    tapa: str = ""  # lo que la tapa, o la abertura por la que entra
+    tapa_vertical: bool = False  # un tronco, una columna: hay una pose del banco para eso
+    lado: Literal["izq", "centro", "der"] = "centro"
+    distancia: Literal["cerca", "media", "lejos"] = "cerca"
+    cabeza: list[str] = Field(default_factory=lambda: ["head"])  # y lo que lleva: las astas
+    mano: str = "hand"
+    brazo: str = ""  # si los brazos también pasaron por la abertura
+    manos: int = 2
+    sombra: bool = False  # el resto del cuerpo se ve como sombra en una tela
+    niebla: bool = False  # D9: solo si ella la pide
+    libre: str = ""  # lo del lugar que tiene que quedar entero
+
+
+class Aviso(BaseModel):
+    """Spec-970 D3: algo que se contradice en lo cargado, y qué hace el sistema."""
+
+    tipo: str
+    texto: str
+
+
+class Scene(BaseModel):
+    """Spec-960 D8: la escena que entendió la IA de los bocetos, los textos y la historia. Spec-970:
+    también la ficha y los avisos."""
+
+    entendi: str = ""
+    miedo: str = ""
+    accion: str = ""  # en inglés: qué hace y qué se ve
+    lugar: str = ""  # en inglés
+    ficha: Ficha = Field(default_factory=Ficha)
+    avisos: list[Aviso] = Field(default_factory=list)
+    input_hash: str = ""
+
+
+class MockupData(BaseModel):
+    """Spec-970 D7: los dos encuadres armados (`mockup/<n>.png`)."""
+
+    camino: Literal["dibujo", "muneco"] = "dibujo"
+    hay_muneco: bool = False  # se puede elegir entre su dibujo y el muñeco
+    avisos: list[Aviso] = Field(default_factory=list)
+    input_hash: str = ""
+    firma: str = ""  # de qué campos salió (`ThumbnailInput.firma`)
 
 
 class ThumbnailImage(BaseModel):
-    """Una de las 4 opciones."""
+    """Una de las opciones."""
 
     template: str  # la plantilla (D21) o, con la casilla, la composición (Spec-840)
     file: str
     fused: bool = True
+    nombre: str = ""  # Spec-960: el de la toma (vacío = el del catálogo)
+    revisar: bool = False  # Spec-970 D6: ningún intento coincidió con el mockup
 
 
 class TitleImage(BaseModel):
@@ -88,6 +149,7 @@ class TitleImage(BaseModel):
     x: int
     y: int
     place: int = 0  # cuál de los lugares posibles («Probar otro lugar»)
+    revisar: bool = False  # Spec-950: no había lugar bueno, puede tapar algo
 
 
 class Batch(BaseModel):
@@ -112,6 +174,8 @@ class Thumbnail(BaseModel):
     input: ThumbnailInput = Field(default_factory=ThumbnailInput)
     parts: dict[str, Part] = Field(default_factory=dict)  # "personaje" | "escenario" | "importante"
     texts: ImageTexts | None = None  # T3.3: se reusa mientras no cambien las descripciones
+    scene: Scene | None = None  # Spec-960: se reusa mientras no cambie lo que lee
+    mockup: MockupData | None = None  # Spec-970
     batches: list[Batch] = Field(default_factory=list)
     updated_at: datetime = Field(default_factory=now_argentina)
 

@@ -223,6 +223,23 @@
     @apply w-[calc(100%-2rem)] h-[calc(100%-2rem)] max-w-none max-h-none rounded-md border border-forge-border bg-forge-surface text-forge-text p-4;
   }
   .visor-forge::backdrop { background: var(--forge-overlay); }
+  /* Spec-950: acomodar el texto de la miniatura. El cuadro se achica para que todo entre en pantalla. */
+  .acomodar-forge {
+    @apply w-[calc(100%-2rem)] max-w-5xl max-h-[calc(100%-2rem)] overflow-y-auto rounded-md border border-forge-border bg-forge-surface text-forge-text p-6;
+  }
+  .acomodar-forge::backdrop { background: var(--forge-overlay); }
+  .acomodar-forge__cuadro {
+    @apply relative w-full mx-auto aspect-video overflow-hidden border border-forge-border;
+    max-width: max(20rem, calc((100vh - 24rem) * 16 / 9));
+  }
+  .acomodar-forge__texto { @apply absolute max-w-none cursor-move select-none; touch-action: none; }
+  .acomodar-forge__texto:focus-visible { outline: 2px dashed var(--forge-accent); outline-offset: -0.5rem; }
+  .acomodar-forge__duracion {
+    @apply absolute right-0 bottom-0 flex items-center justify-center text-center border border-dashed border-forge-on-accent bg-forge-overlay text-forge-on-accent text-xs leading-tight;
+  }
+  .acomodar-forge__foto { @apply block border-2 border-transparent rounded-md overflow-hidden cursor-pointer; }
+  .peer:checked ~ .acomodar-forge__foto { @apply border-forge-accent; }
+  .peer:focus-visible ~ .acomodar-forge__foto { @apply ring-2 ring-forge-accent; }
   .que-mirar-forge p + p, .que-mirar-forge p + ul, .que-mirar-forge ul + p { @apply mt-2; }
   .que-mirar-forge ul { @apply list-disc pl-5; }
 

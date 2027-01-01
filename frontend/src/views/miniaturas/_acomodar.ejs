@@ -1,0 +1,49 @@
+<%/* Spec-950: «Acomodar» el texto a mano. Lo maneja /js/miniatura-texto.js. Usa: thumb, tanda, api, bust, titulo, plantillaNombre. */%>
+<dialog class="acomodar-forge" data-acomodar-dialogo aria-label="Acomodar el texto"
+        data-comun="<%= JSON.stringify({ api, cuadro: titulo.cuadro, aire: titulo.aire, letra: titulo.letra }) %>">
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="font-serif text-xl">Acomodar el texto</h3>
+      <p class="text-sm text-forge-muted">Arrastralo a donde quieras.</p>
+    </div>
+    <div class="acomodar-forge__cuadro" data-acomodar-cuadro>
+      <img data-acomodar-foto alt="La foto sin el texto" class="w-full h-full object-cover" draggable="false">
+      <div class="acomodar-forge__duracion" style="width: <%= titulo.duracion[0] / titulo.cuadro[0] * 100 %>%; height: <%= titulo.duracion[1] / titulo.cuadro[1] * 100 %>%"><span>La duración del video</span></div>
+      <img data-acomodar-texto alt="El texto: movelo con el mouse o con las flechas" tabindex="0" draggable="false" class="acomodar-forge__texto hidden">
+    </div>
+    <div class="flex flex-wrap items-end gap-x-8 gap-y-4">
+      <label class="flex-1 min-w-[14rem]">
+        <span class="block text-sm text-forge-muted mb-1">El tamaño</span>
+        <input type="range" step="1" data-acomodar-letra class="w-full accent-forge-accent">
+      </label>
+      <fieldset>
+        <legend class="block text-sm text-forge-muted mb-1">Los renglones</legend>
+        <div class="flex flex-wrap gap-2">
+          <% for (let n = 1; n <= titulo.renglones; n++) { %>
+            <label class="opcion-forge opcion-forge--compacta">
+              <input type="radio" name="acomodar_renglones" value="<%= n %>" class="peer sr-only">
+              <span class="opcion-forge__caja"><%= n %></span>
+            </label>
+          <% } %>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend class="block text-sm text-forge-muted mb-1">La foto</legend>
+      <div class="flex flex-wrap gap-3">
+        <% tanda.images.forEach(img => { %>
+          <label class="opcion-forge">
+            <input type="radio" name="acomodar_foto" value="<%= img.template %>" class="peer sr-only" data-src="<%= api %>/images/<%= tanda.n %>/<%= img.template %>.jpg?v=<%= bust %>">
+            <span class="acomodar-forge__foto"><img src="<%= api %>/images/<%= tanda.n %>/<%= img.template %>.jpg?v=<%= bust %>" alt="<%= plantillaNombre(img.template) %>" class="w-28 aspect-video" loading="lazy"></span>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <p class="hidden text-sm text-forge-error" data-acomodar-error role="alert"></p>
+    <div class="flex flex-wrap justify-end gap-3">
+      <button type="button" class="btn-forge-outline-sm" data-acomodar-cancelar>Cancelar</button>
+      <button type="button" class="btn-forge-sm disabled:opacity-40 disabled:cursor-not-allowed" data-acomodar-guardar disabled>Guardar</button>
+    </div>
+  </div>
+</dialog>
+<script src="/js/miniatura-texto.js?v=<%= locals.assetVersion || '' %>" defer></script>

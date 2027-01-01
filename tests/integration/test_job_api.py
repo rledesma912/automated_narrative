@@ -445,6 +445,8 @@ async def test_estimates_sin_historial_usa_el_valor_inicial(client):
         "video_script",  # Spec-610
         "suggest_form",  # Spec-670
         "thumbnail_build",  # Spec-790
+        "thumbnail_scene",  # Spec-960
+        "thumbnail_light",  # Spec-960
         "calabaza_video",  # Spec-830
     }
     assert body["full_generation"] == {

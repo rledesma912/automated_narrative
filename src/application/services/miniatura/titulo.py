@@ -4,6 +4,10 @@ Se prueban cortes de renglón, tamaños y lugares; se descartan los que tapan la
 (ojos, calabaza) o la esquina de la duración; gana el que menos tapa y más grande queda. Blanco con
 contorno oscuro y las palabras de acento en naranja o rojo (D7). Dos diseños, cada uno en una imagen
 distinta (D2): `titulo_<diseño>.jpg` en la carpeta de la tanda.
+
+Spec-950: el texto siempre se pone. Si con la regla de siempre no hay lugar (una figura que ocupa
+casi todo), se cuida solo lo que se ve de ella; si tampoco, va donde menos tapa y se avisa. Y se
+acomoda a mano (`acomodar`).
 """
 
 from __future__ import annotations
@@ -25,6 +29,10 @@ FUENTE = Path(__file__).resolve().parents[4] / "assets" / "fonts" / "NotoSerifSC
 CELDA = 8  # los lugares se evalúan en un mapa de celdas de 8 px
 PASO = 32  # múltiplo de CELDA
 PX_BASE = 100
+LETRA_MINIMA = 16
+AIRE = 30  # lo que asoma la sombra alrededor del bloque
+# Las reglas para ubicarlo, de la más a la menos exigente (Spec-950 D2).
+SIEMPRE, LO_QUE_SE_VE, COMO_SEA = 0, 1, 2
 
 
 @dataclass
@@ -105,6 +113,31 @@ def bloque(
     return tinta.crop(caja), contorno.crop(caja)
 
 
+def _cortes_sin_sueltas(ps: list[str], d: DisenoTitulo, arte: Arte) -> list[list[int]]:
+    """Spec-950 D7: sin una palabra de enlace sola en un renglón («Y»), si hay otro corte."""
+    todos = list(_cortes(ps, d, arte))
+    sin = [
+        c for c in todos if not any(len(f) == 1 and es_enlace(f[0][1], arte) for f in _filas(ps, c))
+    ]
+    return sin or todos
+
+
+def cortes_a_mano(texto: str, arte: Arte) -> dict[int, list[int]]:
+    """Spec-950 D3: el corte más parejo para cada cantidad de renglones."""
+    ps = palabras(texto)
+    out: dict[int, list[int]] = {}
+    for k in range(1, min(arte.titulo.renglones_a_mano, len(ps)) + 1):
+
+        def disparejo(c: list[int]) -> tuple[int, int]:
+            filas = _filas(ps, c)
+            feos = sum(es_enlace(f[-1][1], arte) for f in filas[:-1])
+            return feos, max(sum(len(p) + 1 for _, p in f) for f in filas)
+
+        bordes = ([0, *c, len(ps)] for c in itertools.combinations(range(1, len(ps)), k - 1))
+        out[k] = min(([b - a for a, b in itertools.pairwise(x)] for x in bordes), key=disparejo)
+    return out
+
+
 def _cortes(ps: list[str], d: DisenoTitulo, arte: Arte) -> Iterator[list[int]]:
     n = len(ps)
     for k in range(min(d.renglones[0], n), min(d.renglones[1], n) + 1):
@@ -156,8 +189,35 @@ def _ensanchar(m: Image.Image, lado: int) -> Image.Image:
     return chico.filter(ImageFilter.MaxFilter(impar)).resize(m.size, Image.Resampling.NEAREST)
 
 
-def _mapas(im: Image.Image, alfa: Image.Image) -> list[list[list[int]]]:
-    """Lo prohibido (la cara y las luces), la figura entera y lo movido del fondo."""
+def _lo_que_se_ve(im: Image.Image, figura: Image.Image, arte: Arte) -> Image.Image:
+    """Spec-950 D2: lo más claro de la parte de arriba de la figura (una calavera, los cuernos).
+    El resto es cuerpo oscuro: ahí el texto se lee y no esconde nada."""
+    w, h = im.size
+    caja = figura.getbbox()
+    if not caja:
+        return Image.new("L", (w, h))
+    gris = im.convert("L").filter(ImageFilter.GaussianBlur(6))
+    cuantos = gris.histogram(figura)
+    falta, umbral = sum(cuantos) * arte.titulo.se_ve, 255
+    while umbral > 0 and falta > cuantos[umbral]:
+        falta -= cuantos[umbral]
+        umbral -= 1
+    # en una figura pareja no hay nada más claro que el resto: que no cuente toda
+    mitad, medio = sum(cuantos) / 2, 0
+    while mitad > cuantos[medio]:
+        mitad -= cuantos[medio]
+        medio += 1
+    umbral = max(umbral, medio + 6)
+    arriba = Image.new("L", (w, h))
+    arriba.paste(255, (0, caja[1], w, caja[1] + round((caja[3] - caja[1]) * 0.7)))
+    claro = ImageChops.multiply(gris.point(lambda v: 255 if v >= umbral else 0), figura)
+    return _ensanchar(ImageChops.multiply(claro, arriba), 15)
+
+
+def _mapas(
+    im: Image.Image, alfa: Image.Image, arte: Arte, regla: int = SIEMPRE
+) -> list[list[list[int]]]:
+    """Lo prohibido (la cara y las luces), lo que cuesta tapar y lo movido del fondo."""
     w, h = im.size
     figura = alfa.convert("L").resize((w, h)).point(lambda v: 255 if v > 100 else 0)
     cara = Image.new("L", (w, h))
@@ -170,7 +230,13 @@ def _mapas(im: Image.Image, alfa: Image.Image) -> list[list[list[int]]]:
     luces = ImageChops.multiply(
         s.point(lambda q: 255 if q > 140 else 0), v.point(lambda q: 255 if q > 150 else 0)
     )
-    prohibido = ImageChops.lighter(cara, _ensanchar(luces, 21))
+    luces = _ensanchar(luces, 21)
+    if regla == SIEMPRE:
+        prohibido = ImageChops.lighter(cara, luces)
+    else:
+        prohibido, figura = luces, _lo_que_se_ve(im, figura, arte)
+        if regla == COMO_SEA:
+            prohibido, figura = Image.new("L", (w, h)), ImageChops.lighter(figura, luces)
     g = im.convert("L")
     detalle = ImageChops.difference(g, g.filter(ImageFilter.GaussianBlur(10)))
     chico = (w // CELDA, h // CELDA)
@@ -178,25 +244,37 @@ def _mapas(im: Image.Image, alfa: Image.Image) -> list[list[list[int]]]:
 
 
 def lugares(
-    im: Image.Image, alfa: Image.Image, texto: str, diseno: str, arte: Arte, mapas=None
+    im: Image.Image,
+    alfa: Image.Image,
+    texto: str,
+    diseno: str,
+    arte: Arte,
+    mapas=None,
+    regla: int = SIEMPRE,
 ) -> list[Lugar]:
-    """Los lugares posibles, del mejor al peor. Vacío: no entra a un tamaño legible."""
+    """Los lugares posibles, del mejor al peor. Vacío: con esa `regla` no entra. Con COMO_SEA
+    siempre hay alguno, aunque la letra quede chica."""
     t, d = arte.titulo, arte.titulo.disenos[diseno]
     ps = palabras(texto)
     w_, h_ = im.size
-    prohibido, figura, detalle = mapas or _mapas(im, alfa)
+    prohibido, figura, detalle = mapas or _mapas(im, alfa, arte, regla)
+    tapa_figura = {SIEMPRE: t.tapa_figura, LO_QUE_SE_VE: t.tapa_lo_que_se_ve, COMO_SEA: 1.0}[regla]
+    cortes = _cortes(ps, d, arte) if regla == SIEMPRE else _cortes_sin_sueltas(ps, d, arte)
+    anchos = [d.ancho[1], sum(d.ancho) / 2, d.ancho[0]]
+    if regla == COMO_SEA:
+        anchos.append(0.7)  # una frase larga necesita más ancho que el del diseño
     out: list[Lugar] = []
-    for renglones in _cortes(ps, d, arte):
+    for renglones in cortes:
         base = _medida(tuple(ps), tuple(renglones), diseno, arte)
         filas = _filas(ps, renglones)
-        for frac in (d.ancho[1], sum(d.ancho) / 2, d.ancho[0]):
+        for frac in anchos:
             px = round(
                 min(PX_BASE * frac * w_ / base[0], PX_BASE * d.alto * h_ / base[1], d.maximo)
             )
-            if px < d.minimo:
+            if px < (LETRA_MINIMA if regla == COMO_SEA else d.minimo):
                 continue
             w, h = (math.ceil(b * px / PX_BASE) + 3 for b in base)  # sin dibujarlo de nuevo
-            if d.llenar and w < 0.8 * frac * w_ and len(renglones) < len(ps):
+            if regla != COMO_SEA and d.llenar and w < 0.8 * frac * w_ and len(renglones) < len(ps):
                 continue
             fijo = -1.6 * w * h / (w_ * h_) - 0.10 * px / 100
             if d.llenar:
@@ -218,7 +296,7 @@ def lugares(
                     if _suma(prohibido, *r) / n > t.tapa_cara:
                         continue
                     cuerpo = _suma(figura, *r) / n
-                    if cuerpo > t.tapa_figura:
+                    if cuerpo > tapa_figura:
                         continue
                     lejos = min(abs(x - t.margen), abs(w_ - t.margen - x - w)) / w_
                     costo = fijo + 5 * cuerpo + 2.2 * _suma(detalle, *r) / n + 0.35 * lejos
@@ -242,27 +320,38 @@ def distintos(todos: list[Lugar], arte: Arte) -> list[Lugar]:
 
 
 # ── dibujar y guardar ─────────────────────────────────────────────────────────────────
-def dibujar(im: Image.Image, t: TitleImage, arte: Arte) -> Image.Image:
-    """El texto de `t` sobre una copia de la imagen."""
-    out = im.convert("RGB")
+def pieza(t: TitleImage, arte: Arte) -> Image.Image:
+    """El texto solo, transparente, con `AIRE` alrededor para la sombra. Es lo que se arrastra en
+    la página (Spec-950 D5) y lo mismo que se pega en la foto."""
     ps, d = palabras(t.text), arte.titulo.disenos[t.design]
     tinta, contorno = bloque(ps, t.lines, t.px, d, arte)
-    oscuro = Image.new("RGB", out.size, tuple(arte.titulo.oscuro))
+    medida = (tinta.width + 2 * AIRE, tinta.height + 2 * AIRE)
 
     def capa(m: Image.Image) -> Image.Image:
-        c = Image.new("L", out.size)
-        c.paste(m, (t.x, t.y))
+        c = Image.new("L", medida)
+        c.paste(m, (AIRE, AIRE))
+        return c
+
+    def color_de(rgb, m: Image.Image) -> Image.Image:
+        c = Image.new("RGBA", medida, (*rgb, 0))
+        c.putalpha(m)
         return c
 
     borde = capa(contorno)
     sombra = borde.filter(ImageFilter.GaussianBlur(9)).point(lambda v: round(v * 0.6))
-    out = Image.composite(oscuro, out, sombra)
-    out = Image.composite(oscuro, out, borde)
-    out = Image.composite(Image.new("RGB", out.size, (255, 255, 255)), out, capa(tinta))
+    out = color_de(arte.titulo.oscuro, sombra)
+    out.alpha_composite(color_de(arte.titulo.oscuro, borde))
+    out.alpha_composite(color_de((255, 255, 255), capa(tinta)))
     if t.accent:
         solo, _ = bloque(ps, t.lines, t.px, d, arte, set(t.accent))
-        acentuado = Image.new("RGB", out.size, tuple(arte.titulo.colores[t.color]))
-        out = Image.composite(acentuado, out, capa(solo))
+        out.alpha_composite(color_de(arte.titulo.colores[t.color], capa(solo)))
+    return out
+
+
+def dibujar(im: Image.Image, t: TitleImage, arte: Arte) -> Image.Image:
+    """El texto de `t` sobre una copia de la imagen."""
+    out, texto = im.convert("RGB"), pieza(t, arte)
+    out.paste(texto, (t.x - AIRE, t.y - AIRE), texto)
     return out
 
 
@@ -304,35 +393,54 @@ def poner(thumb: Thumbnail, carpeta: Path, arte: Arte | None = None) -> bool:
     batch = thumb.last_batch
     if batch is None or not palabras(thumb.input.title_text):
         return False
-    mejores: dict[str, dict[str, Lugar]] = {d: {} for d in a.titulo.disenos}
-    for plantilla, im, alfa in _imagenes(batch, carpeta):
-        mapas = _mapas(im, alfa)
-        for diseno in a.titulo.disenos:
-            ls = lugares(im, alfa, thumb.input.title_text, diseno, a, mapas)
-            if ls:
-                mejores[diseno][plantilla] = ls[0]
+    fotos = list(_imagenes(batch, carpeta))
     disenos = list(a.titulo.disenos)
-    opciones = [[None, *mejores[d]] for d in disenos]
 
-    def valor(pares) -> tuple[int, float]:
-        puestos = [(d, p) for d, p in zip(disenos, pares, strict=True) if p]
-        return -len(puestos), sum(mejores[d][p].costo for d, p in puestos)
+    def mejores_de(regla: int, cuales: list[str], sin: set[str]) -> dict[str, dict[str, Lugar]]:
+        out: dict[str, dict[str, Lugar]] = {d: {} for d in cuales}
+        for plantilla, im, alfa in fotos:
+            if plantilla in sin:
+                continue
+            mapas = _mapas(im, alfa, a, regla)
+            for d in cuales:
+                ls = lugares(im, alfa, thumb.input.title_text, d, a, mapas, regla)
+                if ls:
+                    out[d][plantilla] = ls[0]
+        return out
 
-    validos = [
-        c
-        for c in itertools.product(*opciones)
-        if len([p for p in c if p]) == len({p for p in c if p})
-    ]
-    elegido = min(validos, key=valor)
+    puestos: dict[str, tuple[str, Lugar, int]] = {}
+    for regla in (SIEMPRE, LO_QUE_SE_VE, COMO_SEA):
+        faltan = [d for d in disenos if d not in puestos]
+        usadas = {p for p, _, _ in puestos.values()}
+        if not faltan:
+            break
+        # con una sola foto, los dos diseños van en la misma
+        libres = {p for p, _, _ in fotos} - usadas
+        mejores = mejores_de(regla, faltan, usadas if libres else set())
+        for d, p in _reparto(mejores).items():
+            puestos[d] = (p, mejores[d][p], regla)
     batch.titles = []
-    for diseno, plantilla in zip(disenos, elegido, strict=True):
-        if plantilla is None:
+    for d in disenos:
+        if d not in puestos:
             continue
-        t = _titulo(thumb.input, batch, diseno, plantilla, mejores[diseno][plantilla], 0, a)
+        plantilla, c, regla = puestos[d]
+        t = _titulo(thumb.input, batch, d, plantilla, c, 0, a)
+        t.revisar = regla == COMO_SEA
         _guardar(t, batch, carpeta, a)
         batch.titles.append(t)
     batch.title_tried = " ".join(thumb.input.title_text.split())
     return bool(batch.titles)
+
+
+def _reparto(mejores: dict[str, dict[str, Lugar]]) -> dict[str, str]:
+    """Qué foto le toca a cada diseño: la mayor cantidad en fotos distintas, y que menos tape."""
+    disenos = list(mejores)
+    validos = [
+        {d: p for d, p in zip(disenos, c, strict=True) if p}
+        for c in itertools.product(*([None, *mejores[d]] for d in disenos))
+    ]
+    validos = [v for v in validos if len(set(v.values())) == len(v)]
+    return min(validos, key=lambda v: (-len(v), sum(mejores[d][p].costo for d, p in v.items())))
 
 
 def otro_lugar(thumb: Thumbnail, carpeta: Path, diseno: str, arte: Arte | None = None) -> bool:
@@ -345,16 +453,51 @@ def otro_lugar(thumb: Thumbnail, carpeta: Path, diseno: str, arte: Arte | None =
     for plantilla, im, alfa in _imagenes(batch, carpeta):
         if plantilla != actual.template:
             continue
-        ls = distintos(lugares(im, alfa, actual.text, diseno, a), a)
-        if not ls:
+        for regla in (SIEMPRE, LO_QUE_SE_VE, COMO_SEA):
+            ls = distintos(lugares(im, alfa, actual.text, diseno, a, regla=regla), a)
+            if ls:
+                break
+        else:
             return False
         place = (actual.place + 1) % len(ls)
         c = ls[place]
         actual.lines, actual.px, actual.x, actual.y = c.renglones, c.px, c.x, c.y
-        actual.place = place
+        actual.place, actual.revisar = place, regla == COMO_SEA
         _guardar(actual, batch, carpeta, a)
         return True
     return False
+
+
+def acomodar(
+    thumb: Thumbnail,
+    carpeta: Path,
+    diseno: str,
+    *,
+    template: str,
+    lines: list[int],
+    px: int,
+    x: int,
+    y: int,
+    arte: Arte | None = None,
+) -> bool:
+    """Spec-950 D3/D4: donde lo puso la persona, aunque tape algo. False si ese texto no está
+    puesto, la foto no existe, los renglones no suman las palabras o es más grande que el cuadro."""
+    a = arte or cargar_arte()
+    batch = thumb.last_batch
+    actual = next((t for t in batch.titles if t.design == diseno), None) if batch else None
+    if actual is None or template not in {i.template for i in batch.images}:
+        return False
+    if min(lines, default=0) < 1 or sum(lines) != len(palabras(actual.text)):
+        return False
+    w, h = bloque(palabras(actual.text), lines, px, a.titulo.disenos[diseno], a)[1].size
+    if w > a.lienzo.ancho or h > a.lienzo.alto:
+        return False
+    actual.template, actual.lines, actual.px = template, lines, px
+    actual.x = min(max(x, 0), a.lienzo.ancho - w)
+    actual.y = min(max(y, 0), a.lienzo.alto - h)
+    actual.place, actual.revisar = 0, False
+    _guardar(actual, batch, carpeta, a)
+    return True
 
 
 def redibujar(thumb: Thumbnail, carpeta: Path, arte: Arte | None = None) -> None:

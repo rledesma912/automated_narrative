@@ -7,6 +7,10 @@
  * - Bocetos: `[data-subir-boceto]` sube el archivo (PNG o JPG) y muestra la vista previa.
  * - «Armar las miniaturas»: confirma, lanza el job `thumbnail_build` y abre el modal de la IA; al
  *   terminar recarga. Si al entrar hay un job de miniatura en curso, se reengancha.
+ * - Spec-970: la maqueta de «La escena» (se elige el encuadre; «Ver cómo queda ahora» la rehace con
+ *   lo que ella corrigió, sin pedir otra lectura desde cero).
+ * - Spec-960: «Que la IA la lea» (job `thumbnail_scene`; pregunta si pisa lo que ella corrigió) y
+ *   «Hacer una más clara» (job `thumbnail_light`), con el mismo modal.
  */
 (function () {
   "use strict";
@@ -37,6 +41,9 @@
     if (!resp.ok) return null;
     const vista = await resp.json();
     if (campo === "title_text" && root()) pintarPalabras(vista);
+    // Spec-970: si lo que cambió es de la escena, la maqueta que se ve es la de antes
+    const vieja = root() && root().querySelector("[data-maqueta-vieja]");
+    if (vieja) vieja.classList.toggle("hidden", !(vista.mockup && vista.mockup.viejo));
     return vista;
   }
 
@@ -157,35 +164,59 @@
     location.reload();
   }
 
+  const MODALES = {
+    thumbnail_build: ["Armando las miniaturas…", "La IA lee la escena, la compu termina tu personaje, lo acomoda en el lugar y saca las 4 fotos."],
+    thumbnail_scene: ["Leyendo la escena…", "La IA mira tus dos bocetos, lee lo que escribiste y la historia, y te dice qué entendió. Después la compu lo acomoda en una maqueta."],
+    thumbnail_light: ["Haciendo la más clara…", "Es la misma foto con más luz, para que la uses al editar."],
+  };
+
   function abrirModal(job) {
+    const [titulo, detalle] = MODALES[job.kind];
     window.ForgeIaModal.open(job, {
-      titulo: "Armando las miniaturas…",
-      detalle: "La compu arma el personaje desde tu boceto, mira qué lo tapa en tu boceto del lugar y saca las 5 fotos.",
+      titulo,
+      detalle,
       onDone: () => location.reload(),
       etapas: {
+        escena: "Leyendo la escena que querés contar…",
         esperando_gpu: "Esperando que se libere la compu que hace las imágenes…",
         personaje: "Paso 1: el personaje desde tu boceto",
-        escenario: "Paso 2: el escenario desde tu boceto",
-        componiendo: "Paso 3: la miniatura {n} de {total}",
+        escenario: "Paso 2: acomodar al personaje en el lugar",
+        componiendo: "Paso 3: la foto {n} de {total}",
       },
     });
   }
 
   async function armar(button) {
-    const error = root().querySelector("[data-armar-error]");
     const ok = await window.ForgeConfirm.ask({
       title: "¿Armar las miniaturas?",
       message: button.dataset.detalle,
       confirmLabel: "Armar",
     });
-    if (!ok) return;
+    if (ok) await lanzar({ kind: "thumbnail_build" }, "[data-armar-error]");
+  }
+
+  /** Spec-960: la IA lee la escena de nuevo; si ella la corrigió, pregunta antes de pisarla. */
+  async function leerEscena(button) {
+    if (button.dataset.corregida || "scene_text" in pendientes) {
+      const ok = await window.ForgeConfirm.ask({
+        title: "¿Que la IA lea la escena de nuevo?",
+        message: "Lo que escribiste en «La escena» se reemplaza por lo que entienda la IA.",
+        confirmLabel: "Leer de nuevo",
+      });
+      if (!ok) return;
+    }
+    await lanzar({ kind: "thumbnail_scene" }, "[data-escena-error]");
+  }
+
+  async function lanzar(pedido, dondeError) {
+    const error = root().querySelector(dondeError);
     await flush();
     if (error) error.classList.add("hidden");
     const storyId = root().dataset.storyId;
     const resp = await fetch(`/api/v1/stories/${storyId}/jobs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "thumbnail_build" }),
+      body: JSON.stringify(pedido),
     });
     if (resp.status !== 202) {
       let msg = resp.status === 409
@@ -208,7 +239,7 @@
       const resp = await fetch(`/api/v1/stories/${r.dataset.storyId}/jobs/active`);
       if (!resp.ok) return;
       const job = await resp.json();
-      if (job.kind === "thumbnail_build" && window.ForgeIaModal) abrirModal(job);
+      if (MODALES[job.kind] && window.ForgeIaModal) abrirModal(job);
     } catch (e) { /* sin Core: nada que reenganchar */ }
   }
 
@@ -249,6 +280,12 @@
       if (!root()) return;
       const b = e.target.closest("[data-armar]");
       if (b && !b.disabled) armar(b);
+      const leer = e.target.closest("[data-leer-escena]");
+      if (leer && !leer.disabled) leerEscena(leer);
+      const ver = e.target.closest("[data-ver-como-queda]");
+      if (ver) lanzar({ kind: "thumbnail_scene", conservar: true }, "[data-escena-error]");
+      const aclarar = e.target.closest("[data-aclarar]");
+      if (aclarar && !aclarar.disabled) lanzar({ kind: "thumbnail_light", opcion: aclarar.dataset.aclarar }, "[data-armar-error]");
       const poner = e.target.closest("[data-poner-texto]");
       if (poner && !poner.disabled) pedirTexto("", poner);
       const otro = e.target.closest("[data-otro-lugar]");

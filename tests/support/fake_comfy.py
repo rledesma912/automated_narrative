@@ -4,7 +4,9 @@
 - `recortar` devuelve una máscara con una elipse blanca al centro (la «figura» o lo importante);
 - `sam3_texto` (Spec-890) devuelve la cosa de `cosas` con ese nombre (una caja, la mitad derecha si
   no está) o una máscara vacía si el nombre está en `no_encuentra`;
-- `klein_bocetos` (Spec-890) devuelve sus bocetos juntos a 1344 × 768, como la foto de Klein.
+- con «head:4» y «hand:6» (Spec-970, el control) devuelve una cabeza y dos manos, y una cabeza de
+  más en las próximas `dos_cabezas` fotos;
+- `klein_bocetos` y `qwen_mockup` devuelven su primera imagen, del tamaño de sus fotos.
 """
 
 from pathlib import Path
@@ -19,6 +21,7 @@ class FakeComfy:
         self.valores: list[dict] = []  # lo que recibió cada llamada (sin las entradas)
         self.cosas: dict[str, tuple[float, float, float, float]] = {}  # nombre → caja de 0 a 1
         self.no_encuentra: set[str] = set()
+        self.dos_cabezas = 0  # en cuántas fotos «aparece» una segunda cabeza
 
     async def vram_libre_mb(self) -> float:
         if self.vram <= 0:
@@ -39,11 +42,21 @@ class FakeComfy:
         if receta == "sam3_texto":
             w, h = entrada.size
             m = Image.new("L", (w, h), 0)
-            if valores["texto"] not in self.no_encuentra:
+            d = ImageDraw.Draw(m)
+            if valores["texto"] == "hand:6":
+                d.rectangle((w * 0.3, h * 0.6, w * 0.38, h * 0.7), fill=255)
+                d.rectangle((w * 0.6, h * 0.6, w * 0.68, h * 0.7), fill=255)
+            elif valores["texto"] == "head:4":
+                d.rectangle((w * 0.4, h * 0.1, w * 0.55, h * 0.35), fill=255)
+                foto = next(iter(entradas.values())).name.endswith("_prueba.png")
+                if foto and self.dos_cabezas > 0:
+                    self.dos_cabezas -= 1
+                    d.rectangle((w * 0.7, h * 0.1, w * 0.85, h * 0.35), fill=255)
+            elif valores["texto"] not in self.no_encuentra:
                 x0, y0, x1, y1 = self.cosas.get(valores["texto"], (0.5, 0, 1, 1))
-                ImageDraw.Draw(m).rectangle((x0 * w, y0 * h, x1 * w - 1, y1 * h - 1), fill=255)
+                d.rectangle((x0 * w, y0 * h, x1 * w - 1, y1 * h - 1), fill=255)
             m.save(destino)
-        elif receta == "klein_bocetos":
+        elif receta in ("klein_bocetos", "qwen_mockup"):
             entrada.resize((1344, 768)).save(destino)
         elif receta == "recortar":
             m = Image.new("L", entrada.size, 0)

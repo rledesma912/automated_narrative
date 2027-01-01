@@ -8,10 +8,28 @@ import re
 
 
 def mock_structured(role: str | None, schema: dict, prompt: str = "") -> dict:
-    if role == "miniatura" and "cosas" in schema.get("properties", {}):
-        return {"cosas": ["tree trunk", "grass"]}  # Spec-890: las cosas del boceto del lugar
-    if role == "miniatura" and "tapan" in schema.get("properties", {}):
-        return {"tapan": [1]}  # Spec-890: el tronco tapa a la figura
+    if role == "miniatura" and "ficha" in schema.get("properties", {}):  # Spec-970: la escena
+        return {
+            "entendi": "La criatura entra por la ventana y la vemos desde la cama.",
+            "miedo": "Que ya está adentro.",
+            "accion": "It stands at the right and looks at us; its two hands are visible.",
+            "lugar": "A forest seen from the ground, with rough trunks and tall grass.",
+            "ficha": {
+                "como": "suelta",
+                "tapa": "",
+                "tapa_vertical": False,
+                "lado": "der",
+                "distancia": "cerca",
+                "cabeza": ["head"],
+                "mano": "hand",
+                "brazo": "",
+                "manos": 2,
+                "sombra": False,
+                "niebla": False,
+                "libre": "",
+            },
+            "avisos": [{"tipo": "luz", "texto": "La vela no está dibujada. Sale sin vela."}],
+        }
     if role == "guion" and "frases" in schema.get("properties", {}):
         # Spec-910: el primer movimiento libre que puede llevar cada frase, en su última palabra.
         usados: set[str] = set()
